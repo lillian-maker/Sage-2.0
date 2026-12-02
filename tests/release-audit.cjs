@@ -120,7 +120,7 @@ async function consultationAudit(browser) {
         await page.keyboard.press('Enter');
         assert.equal(await toggle.getAttribute('aria-expanded'), 'true', `${url}/${width}: keyboard opens navigation`);
         await page.keyboard.press('Tab');
-        assert.equal(await page.locator('.mobile-nav a,.cp-links a,#r-menu a').first().evaluate(node => node === document.activeElement), true, `${url}/${width}: Tab enters first navigation link`);
+        assert.equal(await page.locator('.mobile-nav .sage-product-toggle,.cp-links .sage-product-toggle,#r-menu .sage-product-toggle').first().evaluate(node => node === document.activeElement), true, `${url}/${width}: Tab enters the product switcher first`);
         await page.keyboard.press('Escape');
         assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
         assert.equal(await toggle.evaluate(node => node === document.activeElement), true, `${url}/${width}: restore navigation focus`);
@@ -238,7 +238,9 @@ async function consultationAudit(browser) {
     // The last homepage is English; its links alone omit the Chinese pages and
     // account/checkout entry points. Verify the complete shared release routes.
     const routes = ['team','enterprise','docs','pricing','trial','download','checkout','billing','auth','profile']
-      .flatMap(name => [name, name + '-en']).concat('product');
+      .flatMap(name => [name, name + '-en']);
+    await page.goto(`${base}/pages/product.html`);
+    await page.waitForURL('**/index.html');
     for (const url of new Set([...links, ...routes.map(name => `${base}/pages/${name}.html`)])) {
       const response = await page.goto(url);
       assert.equal(response.status(), 200, url);
@@ -248,7 +250,7 @@ async function consultationAudit(browser) {
       await page.waitForFunction(() => [...document.images].every(img => img.complete && img.naturalWidth > 0));
       report.links.push(url);
     }
-    for (const entry of ['index.html', 'index-en.html', ...routes.filter(name => name !== 'product').map(name => `pages/${name}.html`)]) {
+    for (const entry of ['index.html', 'index-en.html', ...routes.map(name => `pages/${name}.html`)]) {
       await navigationKeyboard(`${base}/${entry}`);
     }
     await page.goto(`${base}/index.html`);

@@ -126,7 +126,14 @@ assert.ok(!read('src/pages/ai-team.js').includes('getContext'));
 assert.ok(enterpriseHero.indexOf('<h1>')<enterpriseHero.indexOf('ep-hero-intro'));
 assert.ok(read('src/pages/content-pages.js').includes("auth.html?return='"));
 for (const icon of ['person','file-earmark-text','database','diagram-3','people','search','shield-lock','bar-chart']) assert.ok(fs.existsSync(path.join(root,'pages/icons',icon+'.svg')));
-const sharedRoutes=['team','enterprise','docs','pricing','trial','download','checkout','billing','auth','profile'].flatMap(name=>[name,name+'-en']).concat('product');
+const sharedRoutes=['team','enterprise','docs','pricing','trial','download','checkout','billing','auth','profile'].flatMap(name=>[name,name+'-en']);
+// The retired product-design route only forwards to the homepage.
+const retired=read('pages/product.html');
+assert.ok(retired.includes('<meta http-equiv="refresh" content="0;url=../index.html">')&&retired.includes("location.replace('../index.html')")&&retired.includes('noindex'),'Retired product route redirects home');
+assert.ok(!fs.existsSync(path.join(root,'pages/product-en.html')),'No English retired product route');
+// Navigation "产品" is a product switcher: Sage App is current, Sage Store is shown but inert.
+const shell=read('src/pages/site-shell.js');
+assert.ok(shell.includes('function productSwitchers()')&&shell.includes('aria-current="true"')&&shell.includes('role="link" aria-disabled="true"'),'Product switcher contract');
 const publicNames=new Set(['index','team','enterprise','docs','pricing','download']);
 const indexedNames=new Set(['index','team','enterprise','docs']);
 const publicURL=filename=>'https://sagegogo.com/'+(filename==='index.html'?'':filename);

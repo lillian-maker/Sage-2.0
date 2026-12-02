@@ -24,7 +24,7 @@ for(const name of ['billing']){
  assert.ok(header.includes("href=\"${page('download')}\">"), `${name}: bilingual download route opens the download page`);
  assert.ok(!header.includes('咨询和演示'), `${name}: navigation download replaces consultation`);
 }
-assert.ok(!shell.includes('data-app-soon') && !shell.includes('appSoon') && !shell.includes('即将上线'), 'Download entries open the download page now that the installer ships');
+assert.ok(!shell.includes('data-app-soon') && !shell.includes('appSoon') && !shell.includes('Sage App 即将上线'), 'Download entries open the download page now that the installer ships');
 assert.ok(shell.includes("fetch('/api/consultations'"), 'Shared consultation must persist through the API');
 assert.ok(shell.includes("'Idempotency-Key'"), 'Unknown submit outcomes must retain the same request identity');
 assert.ok(shell.includes("receipt_id"), 'Do not display success without a saved receipt');
