@@ -174,7 +174,41 @@
  document.addEventListener('click',event=>{const trigger=event.target.closest('[data-app-soon]');if(trigger){event.preventDefault();announceApp(trigger);}else hideToast();});
  document.addEventListener('keydown',event=>{if(event.key==='Escape')hideToast();});
  addEventListener('scroll',hideToast,{passive:true});
+ // The site itself is Sage App, so it is always the selected product; Sage Store stays visible but inert until it launches.
+ const productChevron='<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const productCheck='<svg class="sage-product-check" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ let productMenus=0;
+ function productSwitchers(){
+  document.querySelectorAll(':is(.nav-links,.mobile-nav,.cp-links,#r-menu)>a[href$="#product"]').forEach(link=>{
+   const home=link.getAttribute('href').replace(/#product$/,'')||(en?'index-en.html':'index.html'),id='sage-product-menu-'+(++productMenus);
+   const root=document.createElement('div');root.className='sage-product';
+   root.innerHTML=`<button class="sage-product-toggle" type="button" aria-expanded="false" aria-controls="${id}">${text('产品','Product')}${productChevron}</button><div class="sage-product-menu" id="${id}" role="group" aria-label="${text('切换产品','Switch product')}" hidden><a class="sage-product-item" href="${home}" aria-current="true"><span class="sage-product-text"><b>Sage App</b><small>${text('你的出海 AI 团队','Your AI team for global commerce')}</small></span>${productCheck}</a><span class="sage-product-item" role="link" aria-disabled="true" tabindex="0"><span class="sage-product-text"><b>Sage Store<em>${text('即将上线','Coming soon')}</em></b><small>${text('按结果付费的出海工作流','Pay-per-outcome commerce workflows')}</small></span></span></div>`;
+   link.replaceWith(root);wireProductSwitcher(root);
+  });
+ }
+ function wireProductSwitcher(root){
+  const button=root.querySelector('.sage-product-toggle'),menu=root.querySelector('.sage-product-menu'),items=[...menu.querySelectorAll('.sage-product-item')];
+  // Desktop navigation floats the panel; mobile menus lay it out inline as an accordion (decided in CSS).
+  const floating=()=>getComputedStyle(menu).position==='absolute';
+  const open=()=>{menu.hidden=false;button.setAttribute('aria-expanded','true');};
+  const close=(restore=false)=>{menu.hidden=true;button.setAttribute('aria-expanded','false');if(restore)button.focus();};
+  root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse'&&floating())open();});
+  root.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse'&&floating()&&!menu.contains(document.activeElement))close();});
+  button.addEventListener('click',event=>{if(event.pointerType==='mouse'&&floating()){open();return;}if(menu.hidden)open();else close();});
+  // The homepage mobile menu closes on any click inside it; only real navigation should do that.
+  root.addEventListener('click',event=>{if(root.closest('.mobile-nav')&&!event.target.closest('a[href]'))event.stopPropagation();});
+  button.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();event.stopPropagation();open();items[0].focus();}});
+  root.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&!menu.hidden){event.preventDefault();event.stopPropagation();close(true);return;}
+   const index=items.indexOf(document.activeElement);
+   if(index>=0&&(event.key==='ArrowDown'||event.key==='ArrowUp')){event.preventDefault();items[(index+(event.key==='ArrowDown'?1:items.length-1))%items.length].focus();}
+   if(event.target.getAttribute?.('aria-disabled')==='true'&&(event.key==='Enter'||event.key===' '))event.preventDefault();
+  });
+  document.addEventListener('click',event=>{if(!root.contains(event.target)&&floating())close();});
+  root.addEventListener('focusout',event=>{if(event.relatedTarget&&!root.contains(event.relatedTarget)&&floating())close();});
+ }
  function alignNavigation(){
+  productSwitchers();
   notificationBell();
   document.querySelectorAll('.sage-account-menu,.nav-account').forEach(wireAccountHover);
   document.querySelectorAll('.cp-nav,.r-nav,.billing-nav').forEach(header=>{

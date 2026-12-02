@@ -143,6 +143,8 @@ def unify_page_shells():
         html = path.read_text(encoding='utf-8')
         english = path.stem.endswith('-en')
         name = path.stem.removesuffix('-en')
+        if name == 'product':
+            continue  # Retired route: src/pages/product.html is a bare redirect to the homepage.
         if 'content-pages.css' not in html:
             html = html.replace('</head>', f'<link rel="stylesheet" href="content-pages.css?v={version}"></head>')
         else:

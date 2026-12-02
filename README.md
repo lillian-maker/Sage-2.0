@@ -2,6 +2,12 @@
 
 独立中英文官网，并承接 WorldPilot 数字员工设计素材；不替代已有 Sage 仓库。
 
+## 官网导航“产品”切换器 · 2026-12-03
+
+- 导航“产品”改为产品切换器，由 `src/pages/site-shell.js` 在所有导航外壳（首页、内容页、简易页、计费页及移动端菜单）统一生成，样式在 `src/pages/content-pages.css`。触发器固定写“产品”；Sage App 是当前产品（打勾），点击回首页；Sage Store 标“即将上线”，开发完成前不可点击。桌面悬停或点击展开，键盘 ↓ 进入、↑↓ 切换、Esc 关闭并回到触发器；移动端菜单里是折叠项。未启用脚本时仍是指向首页 `#product` 的链接。
+- 产品方案页 `pages/product.html` 下线：源文件只保留跳转首页的空页（noindex），构建不再给它套外壳。`src/pages/catalog.js` 只被该页使用，暂留未删。
+- 价格页方案卡金额与“/月”之间加 8px 间距（`src/pages/billing.css` `.price small`）。
+
 ## 官网上线优化 · 2026-11-05
 
 上线前剩余工作（状态、影响、优先级、依赖与验证方式）以 [`docs/WEBSITE_LAUNCH_READINESS.md`](docs/WEBSITE_LAUNCH_READINESS.md) 为准；演示视频的不足、补充方案与依赖见 [`tools/app-demo-video/README.md`](tools/app-demo-video/README.md)。

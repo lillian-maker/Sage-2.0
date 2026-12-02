@@ -1148,6 +1148,49 @@ body[data-auth-page] #auth-reset-link{display:block;color:#396397}
 /* Pricing: the purchase status is read before the reference prices. */
 .pricing-page .notice{margin:0 0 20px;padding:12px 16px;border:1px solid #e4e9ef;border-top:1px solid #e4e9ef;border-radius:10px;background:#f4f7fb;color:#202b38;font-size:14px;line-height:1.6}
 .pricing-page .plan-pending dd{background:none;border:0;padding:0;color:#63758a;font-size:12px}
+/* Product switcher in the main navigation (built by site-shell.js); panel matches the language menu. */
+.sage-product{position:relative;display:flex;align-items:center;align-self:stretch}
+.sage-product .sage-product-toggle{display:inline-flex;align-items:center;gap:4px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;white-space:nowrap;cursor:pointer}
+.sage-product-toggle svg{width:12px;height:12px;flex-shrink:0;opacity:.7;transition:transform .15s ease}
+.sage-product-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.cp-links .sage-product .sage-product-toggle{padding:29px 0;font-size:15px;color:var(--cp-copy)}
+.cp-links .sage-product .sage-product-toggle:hover{color:var(--cp-ink)}
+body:not(.v1) :is(.r-nav,.billing-nav) .sage-product .sage-product-toggle{font-size:15px;font-weight:400;color:#526171}
+body:not(.v1) :is(.r-nav,.billing-nav) .sage-product .sage-product-toggle:hover{color:#202b38}
+.nav-links .sage-product .sage-product-toggle{padding-block:24px}
+.nav-links .sage-product .sage-product-toggle:hover{color:var(--accent)}
+.v1 .nav.nav-light .nav-links .sage-product-toggle{color:#202b38}
+.sage-product .sage-product-menu{position:absolute;top:calc(100% - 6px);left:-16px;z-index:1000;width:300px;max-width:calc(100vw - 32px);margin:0;padding:8px;border:1px solid #e4e9ef;border-radius:10px;background:#fff;color:#202b38;box-shadow:0 8px 28px #14243a14,0 2px 6px #14243a08;text-align:left;font-size:14px;line-height:1.5}
+.sage-product .sage-product-menu::before{content:'';position:absolute;left:0;right:0;top:-12px;height:12px}
+.sage-product .sage-product-menu[hidden]{display:none}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item{position:static;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0;padding:10px 12px;border:0;border-radius:6px;background:none;color:#202b38;font-size:14px;font-weight:400;line-height:1.5;letter-spacing:0;text-align:left;text-decoration:none;white-space:normal}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item::after{content:none}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item+.sage-product-item{margin-top:2px}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu a.sage-product-item:hover{background:#f4f7fb;color:#202b38}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item[aria-current]{background:#edf3f9;color:#396397}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item[aria-disabled=true]{color:#526171;cursor:default}
+.sage-product-text{display:block;min-width:0}
+.sage-product-text b{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:inherit}
+.sage-product-text small{display:block;margin-top:2px;font-size:13px;color:#526171}
+.sage-product-text em{padding:0 7px;border:1px solid #e4e9ef;border-radius:999px;background:#f4f7fb;color:#526171;font-size:11px;font-style:normal;font-weight:500;line-height:18px;white-space:nowrap}
+.sage-product-check{width:16px;height:16px;flex-shrink:0}
+.sage-product :is(button,a,[tabindex]):focus-visible{outline:2px solid #396397;outline-offset:2px}
+/* In mobile menus the switcher is an inline accordion under the "产品" row. */
+#mobile-nav .sage-product{display:block}
+#mobile-nav .sage-product .sage-product-toggle{display:flex;justify-content:space-between;width:100%;padding:9px;font-size:17px;text-align:left}
+#mobile-nav .sage-product .sage-product-menu{position:static;width:auto;max-width:none;padding:0 0 6px 12px;border:0;border-radius:0;background:none;color:inherit;box-shadow:none}
+#mobile-nav .sage-product .sage-product-menu::before{content:none}
+#mobile-nav .sage-product .sage-product-menu .sage-product-item{color:inherit}
+#mobile-nav .sage-product .sage-product-menu .sage-product-item[aria-current],#mobile-nav .sage-product .sage-product-menu a.sage-product-item:hover{background:rgba(145,150,158,.15);color:inherit}
+#mobile-nav .sage-product .sage-product-menu .sage-product-item[aria-disabled=true]{color:inherit;opacity:.75}
+#mobile-nav .sage-product-text small{color:inherit;opacity:.75}
+#mobile-nav .sage-product-text em{border-color:currentColor;background:none;color:inherit}
+@media(max-width:900px){
+ :is(.cp-links,#r-menu) .sage-product{display:block}
+ :is(.cp-links,#r-menu) .sage-product .sage-product-toggle,body:not(.v1) :is(.r-nav,.billing-nav) #r-menu .sage-product .sage-product-toggle{display:flex;justify-content:space-between;width:100%;padding:12px 8px;font-size:15px;text-align:left}
+ :is(.cp-links,#r-menu) .sage-product .sage-product-menu{position:static;width:auto;max-width:none;padding:0 0 6px 12px;border:0;border-radius:0;background:none;box-shadow:none}
+ :is(.cp-links,#r-menu) .sage-product .sage-product-menu::before{content:none}
+}
 </style>
 
 <meta name="description" content="Sage 是面向出海品牌的 AI 团队：53 位专业数字员工分头研究、交叉复核，交付有出处的经营结论，执行经你批准。">
@@ -2824,7 +2867,41 @@ window.SAGE_CATALOG = {
  document.addEventListener('click',event=>{const trigger=event.target.closest('[data-app-soon]');if(trigger){event.preventDefault();announceApp(trigger);}else hideToast();});
  document.addEventListener('keydown',event=>{if(event.key==='Escape')hideToast();});
  addEventListener('scroll',hideToast,{passive:true});
+ // The site itself is Sage App, so it is always the selected product; Sage Store stays visible but inert until it launches.
+ const productChevron='<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const productCheck='<svg class="sage-product-check" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ let productMenus=0;
+ function productSwitchers(){
+  document.querySelectorAll(':is(.nav-links,.mobile-nav,.cp-links,#r-menu)>a[href$="#product"]').forEach(link=>{
+   const home=link.getAttribute('href').replace(/#product$/,'')||(en?'index-en.html':'index.html'),id='sage-product-menu-'+(++productMenus);
+   const root=document.createElement('div');root.className='sage-product';
+   root.innerHTML=`<button class="sage-product-toggle" type="button" aria-expanded="false" aria-controls="${id}">${text('产品','Product')}${productChevron}</button><div class="sage-product-menu" id="${id}" role="group" aria-label="${text('切换产品','Switch product')}" hidden><a class="sage-product-item" href="${home}" aria-current="true"><span class="sage-product-text"><b>Sage App</b><small>${text('你的出海 AI 团队','Your AI team for global commerce')}</small></span>${productCheck}</a><span class="sage-product-item" role="link" aria-disabled="true" tabindex="0"><span class="sage-product-text"><b>Sage Store<em>${text('即将上线','Coming soon')}</em></b><small>${text('按结果付费的出海工作流','Pay-per-outcome commerce workflows')}</small></span></span></div>`;
+   link.replaceWith(root);wireProductSwitcher(root);
+  });
+ }
+ function wireProductSwitcher(root){
+  const button=root.querySelector('.sage-product-toggle'),menu=root.querySelector('.sage-product-menu'),items=[...menu.querySelectorAll('.sage-product-item')];
+  // Desktop navigation floats the panel; mobile menus lay it out inline as an accordion (decided in CSS).
+  const floating=()=>getComputedStyle(menu).position==='absolute';
+  const open=()=>{menu.hidden=false;button.setAttribute('aria-expanded','true');};
+  const close=(restore=false)=>{menu.hidden=true;button.setAttribute('aria-expanded','false');if(restore)button.focus();};
+  root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse'&&floating())open();});
+  root.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse'&&floating()&&!menu.contains(document.activeElement))close();});
+  button.addEventListener('click',event=>{if(event.pointerType==='mouse'&&floating()){open();return;}if(menu.hidden)open();else close();});
+  // The homepage mobile menu closes on any click inside it; only real navigation should do that.
+  root.addEventListener('click',event=>{if(root.closest('.mobile-nav')&&!event.target.closest('a[href]'))event.stopPropagation();});
+  button.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();event.stopPropagation();open();items[0].focus();}});
+  root.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&!menu.hidden){event.preventDefault();event.stopPropagation();close(true);return;}
+   const index=items.indexOf(document.activeElement);
+   if(index>=0&&(event.key==='ArrowDown'||event.key==='ArrowUp')){event.preventDefault();items[(index+(event.key==='ArrowDown'?1:items.length-1))%items.length].focus();}
+   if(event.target.getAttribute?.('aria-disabled')==='true'&&(event.key==='Enter'||event.key===' '))event.preventDefault();
+  });
+  document.addEventListener('click',event=>{if(!root.contains(event.target)&&floating())close();});
+  root.addEventListener('focusout',event=>{if(event.relatedTarget&&!root.contains(event.relatedTarget)&&floating())close();});
+ }
  function alignNavigation(){
+  productSwitchers();
   notificationBell();
   document.querySelectorAll('.sage-account-menu,.nav-account').forEach(wireAccountHover);
   document.querySelectorAll('.cp-nav,.r-nav,.billing-nav').forEach(header=>{
