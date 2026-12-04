@@ -402,6 +402,8 @@ def callback(request):
 
     verified_email = claims.get('email') if claims.get('email_verified') is True else None
     verified_phone = claims.get('phone_number') if claims.get('phone_number_verified') is True else None
+    if verified_phone is not None and not verified_phone.startswith('+'):
+        verified_phone = '+' + verified_phone
     try:
         with transaction.atomic():
             account = resolve_or_link(
