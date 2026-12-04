@@ -32,14 +32,15 @@
   views.forEach(([key,label],index)=>{const tab=el('button',label);tab.type='button';tab.className='usage-tab';tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(key===selected));tab.tabIndex=key===selected?0:-1;tab.addEventListener('click',()=>open(key));tab.addEventListener('keydown',event=>{const step={ArrowRight:1,ArrowLeft:-1}[event.key];if(!step)return;event.preventDefault();open(views[(index+step+views.length)%views.length][0]);});list.append(tab);if(key===selected&&focus)queueMicrotask(()=>tab.focus());});
   return list;
  }
- function usageGroup(token,key){if(token!==version)return;root.replaceChildren(usageIntro(),usageTabs(key,token,true),notConnected());}
+ const usageNote=()=>{const note=el('p',t('余额、任务预占与充值见','Balance, reserved Credits and top-ups are in '));note.className='usage-balance-note';const link=el('a',t('我的账单 › Sage Credits','My bills › Sage Credits'));link.href=page('billing')+'#credits';note.append(link,t('。','.'));return note;};
+ function usageGroup(token,key){if(token!==version)return;root.replaceChildren(usageIntro(),usageTabs(key,token,true),notConnected(),usageNote());}
  async function usage(token,offset=0,focusTab=false){
   root.replaceChildren(el('p',t('正在读取本人用量…','Loading your usage…')));document.querySelector('#profile-title').textContent=t('用量明细','Usage details');
   try{const data=await api('/api/account/usage?offset='+offset);if(token!==version)return;
    if(String(data.user_id)!==String(session.user.id)||data.offset!==offset||!Array.isArray(data.items)||!Number.isSafeInteger(data.total)||data.total<0||(data.next_offset!==null&&data.next_offset!==offset+50))throw Error('INVALID_USAGE');
    root.replaceChildren(usageIntro(),usageTabs('all',token,focusTab));
    const columns=[t('时间','Time'),t('账户','Account'),t('任务类型','Task type'),t('状态','Status'),'Credits'],rows=data.items.map(item=>{if(typeof item.id!=='string'||!Number.isFinite(Date.parse(item.occurred_at))||typeof item.task_type!=='string'||typeof item.status!=='string'||typeof item.account_name!=='string'||(item.credits!==null&&(typeof item.credits!=='string'||!/^\d+(\.\d+)?$/.test(item.credits))))throw Error('INVALID_USAGE_ITEM');return [new Date(item.occurred_at).toLocaleString(en?'en-GB':'zh-CN'),item.account_name,item.task_type,item.status,item.credits===null?t('待结算','Unsettled'):item.credits];});
-   root.append(dataTable(columns,rows));const actions=el('div');actions.className='profile-business-toolbar';actions.append(button(t('刷新','Refresh'),()=>usage(token,offset)));if(offset)actions.append(button(t('上一页','Previous'),()=>usage(token,Math.max(0,offset-50))));if(data.next_offset!==null)actions.append(button(t('下一页','Next'),()=>usage(token,data.next_offset)));root.append(actions);
+   root.append(dataTable(columns,rows),usageNote());const actions=el('div');actions.className='profile-business-toolbar';actions.append(button(t('刷新','Refresh'),()=>usage(token,offset)));if(offset)actions.append(button(t('上一页','Previous'),()=>usage(token,Math.max(0,offset-50))));if(data.next_offset!==null)actions.append(button(t('下一页','Next'),()=>usage(token,data.next_offset)));root.append(actions);
   }catch(_){if(token===version)root.replaceChildren(el('p',t('用量读取失败，当前用量未知。请重新读取。','Usage could not be loaded. Your usage is unknown. Retry.')),button(t('重新读取','Retry'),()=>usage(token,offset)));}
  }
  function dataTable(columns,rows){
