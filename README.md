@@ -2,6 +2,11 @@
 
 独立中英文官网，并承接 WorldPilot 数字员工设计素材；不替代已有 Sage 仓库。
 
+## 账户区接入 Sage Store 入口 · 2026-12-04
+
+- 个人设置左栏（`src/pages/profile.html`）和账单页左栏（`src/pages/billing.js`）在"安全设置"后加 API Key、运行记录、待验收与申诉三项，分别对应 `profile.html#api-keys`、`#runs`、`#review`。Store 服务尚未接入，三页只显示说明和"此服务尚未接入，数据暂不可查询。"，不展示示例数据。
+- 用量明细加"全部明细 / 按工作流 / 按 Key"页签（复用 `.usage-tab` 样式，←→ 键切换）。"全部明细"仍读 `/api/account/usage`；另两个页签在 Store 用量接口接入前显示同一空态。
+- 设计与静态演示页（含示例数据）在 sage-store 仓，不进本仓 `pages/`。
 ## 官网导航“产品”切换器 · 2026-12-03
 
 - 导航“产品”改为产品切换器，由 `src/pages/site-shell.js` 在所有导航外壳（首页、内容页、简易页、计费页及移动端菜单）统一生成，样式在 `src/pages/content-pages.css`。触发器固定写“产品”；Sage App 是当前产品（打勾），点击回首页；Sage Store 标“即将上线”，开发完成前不可点击。桌面悬停或点击展开，键盘 ↓ 进入、↑↓ 切换、Esc 关闭并回到触发器；移动端菜单里是折叠项。未启用脚本时仍是指向首页 `#product` 的链接。

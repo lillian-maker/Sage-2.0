@@ -1450,7 +1450,7 @@ def build_localized_pages(root):
         en = re.sub(r'src="([\w-]+)\.js"',r'src="\1-en.js"',en)
         if path.stem in {'profile', 'notifications'}:
             en = en.replace(f'src="{path.stem}-en.js"', f'src="{path.stem}.js"')
-            for chinese, english in [('安全设置','Security'),('企业管理','Business management'),('通知','Notifications'),('正在读取通知…','Loading notifications…'),('个人设置','Personal settings'),('个人信息','Personal information'),('用量明细','Usage details'),('我的账单','My bills'),('返回官网','Back to website'),('正在读取账户资料…','Loading account data…')]:
+            for chinese, english in [('安全设置','Security'),('企业管理','Business management'),('通知','Notifications'),('正在读取通知…','Loading notifications…'),('个人设置','Personal settings'),('个人信息','Personal information'),('用量明细','Usage details'),('我的账单','My bills'),('API Key','API keys'),('运行记录','Runs'),('待验收与申诉','Acceptance & appeals'),('返回官网','Back to website'),('正在读取账户资料…','Loading account data…')]:
                 en = en.replace(chinese, english)
         en = en.replace(f'href="{path.stem}-en.html">English',f'href="{path.stem}.html" lang="zh-CN">中文')
         (destination / (path.stem + '-en.html')).write_text(language_dropdown(en, path.stem, True),encoding='utf-8')
