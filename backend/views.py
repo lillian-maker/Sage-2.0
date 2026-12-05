@@ -529,6 +529,7 @@ def _api_request(request, path):
         'billing/my-usage': ('GET',),
         'billing/purchase-quotes': ('POST',),
         'billing/purchase-catalog': ('GET',),
+        'store/workflows': ('GET',), 'store/signups': ('POST',),
     }
     methods = routes.get(path)
     if path.startswith('billing/orders/'):
@@ -609,6 +610,14 @@ def _api_request(request, path):
             return JsonResponse(result)
         if path.startswith('payments/webhooks/'):
             return error(request, 'CHANNEL_UNAVAILABLE', 503)
+        if path == 'store/workflows':
+            from . import store
+            return store.workflows(request)
+        if path == 'store/signups':
+            if not request.user.is_authenticated:
+                return error(request, 'AUTH_REQUIRED', 401, '请先登录。')
+            from . import store
+            return store.signup(request)
         if not request.user.is_authenticated:
             return error(request, 'AUTH_REQUIRED', 401, '请先登录。')
         if path in ('account/business-invitations', 'account/business-invitations/accept'):

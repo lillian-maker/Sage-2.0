@@ -57,6 +57,12 @@ def page_metadata(html, name, english=False):
         'product': ('Sage 产品方案预览。具体开放能力以产品内说明为准。', 'Sage product design preview. Available capabilities follow product disclosures.'),
         'privacy': ('Sage 隐私政策：我们收集哪些个人信息、如何使用与保护，以及你如何行使个人信息权利。', 'Sage Privacy Policy: what personal information we collect, how we use and protect it, and how to exercise your rights.'),
         'terms': ('Sage 服务条款：账户、使用规范、AI 生成内容、付费服务与责任等使用 Sage 的约定。', 'Sage Terms of Service: accounts, acceptable use, AI-generated content, paid services and liability.'),
+        'store': ('Sage Store：按结果付费的出海工作流。首批工作流筹备中，可登记需求，上架时通知你。', 'Sage Store: pay-per-outcome workflows for global commerce. The first workflows are in preparation; register interest and get notified at launch.'),
+        'store-content-review': ('工业级内容审核：按设计规范和合规规则逐张审核商品图，交付逐项结论的审核报告。筹备中，可登记需求。', 'Industrial-grade content review: per-image checks against design and compliance rules with itemized reports. In preparation; register your interest.'),
+        'store-storyboard': ('商品分镜：只给商品资料和卖点，交付故事板、参考画面、产品六视图和 15 秒视频。筹备中，可登记需求。', 'Product storyboard: from product details and selling points to a storyboard, reference frames, six views and a 15s video. In preparation; register your interest.'),
+        'store-data-collect': ('外部数据采集：按来源和条件采集电商与社媒公开数据，交付带出处的结构化数据集。筹备中，可登记需求。', 'External data collection: public e-commerce and social data delivered as a sourced, structured dataset. In preparation; register your interest.'),
+        'store-ad-diagnosis': ('广告诊断：读取 Meta、TikTok 广告报表，找出问题并给出调整建议。筹备中，可登记需求。', 'Ad diagnosis: reads Meta and TikTok ad reports, finds issues and suggests adjustments. In preparation; register your interest.'),
+        'store-viral-remake': ('爆款复刻：按参考视频结构复刻一条自己商品的投放视频，画面全部重做。筹备中，可登记需求。', 'Viral video remake: an ad video for your product that follows the reference structure with every frame remade. In preparation; register your interest.'),
     }
     description = descriptions[name][int(english)]
     title = re.search(r'<title>(.*?)</title>', html, re.S)[1]

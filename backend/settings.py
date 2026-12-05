@@ -206,6 +206,11 @@ OPERATIONS_EMAIL_RECIPIENT = os.environ.get('SAGE_OPERATIONS_EMAIL_RECIPIENT', '
 OPERATIONS_SMS_TEMPLATE_ID = os.environ.get('SAGE_OPERATIONS_SMS_TEMPLATE_ID', '')
 OPERATIONS_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_OPERATIONS_SMS_TEMPLATE_APPROVED') == '1'
 OPERATIONS_SMS_RECIPIENT = os.environ.get('SAGE_OPERATIONS_SMS_RECIPIENT', '')
+# Sage Store launch notices stay closed until each template is filed and approved.
+SITE_URL = os.environ.get('SAGE_SITE_URL', 'https://sagegogo.com/')
+STORE_LAUNCH_SMS_TEMPLATE_ID = os.environ.get('SAGE_STORE_LAUNCH_SMS_TEMPLATE_ID', '')
+STORE_LAUNCH_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_STORE_LAUNCH_SMS_TEMPLATE_APPROVED') == '1'
+STORE_LAUNCH_SES_TEMPLATE_ID = os.environ.get('SAGE_STORE_LAUNCH_SES_TEMPLATE_ID', '')
 # Versioned, reviewed plain-text documents supplied before sales approval.
 # Each version: {'approved': True, 'zh': {'title': ..., 'paragraphs': [...]}, 'en': ...}.
 BILLING_TERMS_DOCUMENTS = {}

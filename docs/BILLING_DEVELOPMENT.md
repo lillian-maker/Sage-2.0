@@ -1,5 +1,16 @@
 # Sage 上线待办与分工
 
+## 2026-12-05：Sage Store M1 后台（目录、需求登记、上架通知）
+
+本轮在工作树 Sage-2.0-store-web（分支 feat/sage-store-web）完成 Sage Store 里程碑 M1 的服务端，与网页端一起提交在该分支，尚未合并或部署。公开工作流目录接口 `GET /api/store/workflows`（匿名可看，登录用户附带自己的登记与“产品动态”开关状态）；需求登记 `POST /api/store/signups`（登录+CSRF，每工作流每人一条唯一约束，重复提交返回原记录 200 created:false，首次 201 created:true，已上架工作流 409 WORKFLOW_NOT_PREPARING，未知 slug 404 WORKFLOW_NOT_FOUND，每用户每窗口 30 次限流，写 store.demand_signup 审计）。五个工作流由迁移 0017_store_workflows 写入并全部为“筹备中”：content-review 工业级内容审核、storyboard 商品分镜、data-collect 外部数据采集、ad-diagnosis 广告诊断、viral-remake 爆款复刻。状态只能由运维在服务器执行 `manage.py store_workflow_status <slug> <preparing|listed> --operator "..." --reason "..." [--confirm]` 修改，无 --confirm 只打印预期变更，--confirm 写状态、status_changed_at 与 StoreWorkflowAudit 审计行；无管理界面、无 API 写入口。上架通知 `manage.py send_store_launch_notices <slug> [--send]` 默认干跑只打印计数、不写通知行；--send 要求工作流已上架。绑定手机号的用户只走短信、绝不回退邮件；无手机走注册邮箱（email 身份，其次 google 身份 provider_email）；signup.notify 为否或发送时“产品动态”已关闭均跳过；发送前先把通知行置 sending 并提交再调渠道，崩溃遗留的 sending 行不自动重发、只计 outcome_unknown，失败行计 failed 并由显式重跑重试；命令输出只有计数，不含手机号或邮箱。
+
+本地完成证据（隔离 SQLite、渠道全部为夹具，无真实短信/邮件/付款）：`SAGE_ENV=test .venv/bin/python -B manage.py test backend.store_tests` 18项／OK；`makemigrations --check --dry-run` 无模型漂移；`manage.py test backend` 223项／OK／跳过23，与改动前基线（223项／跳过23）一致；全部后端模块（28个 *_tests/tests 模块加 commerce）891项中 873 通过、74 跳过、18 失败——18 项失败在未改动代码的 HEAD 临时工作树上逐名复现完全相同（browser/website_browser 需 PLAYWRIGHT_MODULE 环境、invitation/sms 依赖未配置的环境项），与本次改动无关。
+
+真实发送授权与本地完成分开记录，以下均未开通、未实收验收：
+- [ ] 短信模板审批（腾讯云）：正文「你在 Sage Store 登记的工作流「{1}」已上架，每个账户可以免费试用一次，登录 Sage 官网即可查看。不想再收到，可在个人设置关闭“产品动态”。」参数恰好 1 个：{1}=工作流中文名。就绪需要 `SAGE_STORE_LAUNCH_SMS_TEMPLATE_ID`、`SAGE_STORE_LAUNCH_SMS_TEMPLATE_APPROVED=1`，以及现有短信真实通道全部就绪项（含 `SAGE_SMS_REAL_DELIVERY_VERIFIED=1`）。
+- [ ] 邮件模板创建（SES）：主题「Sage Store：你登记的工作流已上架 / A workflow you requested is now available」；参数 `workflow_name`（中文名）、`workflow_name_en`、`detail_url`（站点地址 + pages/store-<slug>.html，站点地址取自 `SAGE_SITE_URL`，默认 https://sagegogo.com/）。中文正文「你好，你在 Sage Store 登记需求的工作流「{workflow_name}」已上架，每个账户可以免费试用一次。查看详情：{detail_url} 你收到这封邮件，是因为登记时勾选了“上架时通知我”。不想再收到，可在「个人设置」关闭“产品动态”。」英文正文「Hi, "{workflow_name_en}", a workflow you requested on Sage Store, is now available. Each account can try it once for free. Details: {detail_url} You are receiving this because you chose "Notify me when it's available". To stop these emails, turn off "Product updates" in Settings.」就绪需要 `SAGE_STORE_LAUNCH_SES_TEMPLATE_ID` 及 SES 传输就绪。
+- [ ] 真实手机/邮箱实收验收：通道未就绪时命令把对应用户计为 waiting_sms_channel／waiting_email_channel，不产生终态行，通道开通后重跑即补发；B03 真实手机实收与本项短信模板实收都仍未验收。
+
 ## 2026-10-22：按用户截图更正 Logo 图文比例
 
 用户指出上一版上线图文比例错误，本轮明确以回传深底截图为准。上一版将图形与字标处理为近似等高，未保留参考中较高的曲面 S；不能用“图片成功加载、SVG可解析”替代图文比例验收。后续维护先看 assets/brand/README.md 的比例约束。

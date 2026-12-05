@@ -2,6 +2,14 @@
 
 独立中英文官网，并承接 WorldPilot 数字员工设计素材；不替代已有 Sage 仓库。
 
+## Sage Store 网页端 M1（目录、详情、需求登记、上架通知） · 2026-12-05
+
+- 新增 Store 目录页 `src/pages/store.html` 与五个工作流详情页（`store-content-review`、`store-storyboard`、`store-data-collect`、`store-ad-diagnosis`、`store-viral-remake`），英文页由构建生成；脚本与样式在 `src/pages/store.js`、`src/pages/store.css`。五个工作流现在都是"筹备中"，价格全部是占位价，只能登记需求，不能试用或购买。卡片和详情不显示来源；目录筛选只有场景、计价、状态。
+- Store 页全部 `noindex,nofollow`，不进 `sitemap.xml`；页面随代码合并即公开可访问。导航"产品"切换器里的 Sage Store 改为真实链接，Store 页里它是当前产品（取代下方 12-03 条目中"开发完成前不可点击"的描述）。
+- "复制一句提示词"复制的安装地址是 `https://sagegogo.com/install/market.md`，该文件本期未提供。
+- 登录用户可点"登记需求"，"上架时通知我"默认勾选、可取消；登记后不可修改。个人设置的通知开关改名"产品动态 / Product updates"，`profile.html#notifications` 直接定位到该开关；详情页在开关关闭时提示"去个人设置打开"并链到这里。
+- 服务端：`GET /api/store/workflows`（匿名可看）、`POST /api/store/signups`（登录 + CSRF）；迁移 `0017_store_workflows` 写入五个工作流。上下架只能在服务器运行 `manage.py store_workflow_status`，上架通知用 `manage.py send_store_launch_notices`（默认干跑，`--send` 才发）。绑了手机号只发短信，没绑发注册邮箱。短信、邮件模板和真实实收都未开通，详见 `docs/BILLING_DEVELOPMENT.md` 顶部。
+- 测试：`tests/store-ui.cjs`（浏览器夹具，不连真实接口）与 `backend/store_tests.py`。
 ## 账户区接入 Sage Store 入口 · 2026-12-04
 
 - 个人设置左栏（`src/pages/profile.html`）和账单页左栏（`src/pages/billing.js`）在"安全设置"后加 API Key、运行记录、待验收与申诉三项，分别对应 `profile.html#api-keys`、`#runs`、`#review`。Store 服务尚未接入，三页只显示说明和"此服务尚未接入，数据暂不可查询。"，不展示示例数据。

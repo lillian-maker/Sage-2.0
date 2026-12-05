@@ -21,6 +21,7 @@ from .models import RegistrationAttribution
 from .account import update_deletion_request, require_sensitive, update_invoice_request
 from .commerce.models import ServiceRefund, CreditRefund
 from .models import AuditEvent, BillingAccount
+from .models import StoreDemandSignup, StoreLaunchNotice, StoreWorkflow, StoreWorkflowAudit
 
 
 def sensitive_admin(request):
@@ -400,3 +401,42 @@ class InvoiceRequestAdmin(admin.ModelAdmin):
         except ValueError as exc:
             self.message_user(request,str(exc),level=messages.ERROR)
             return HttpResponseRedirect(request.path)
+
+
+
+class _StoreReadOnlyAdmin(admin.ModelAdmin):
+    actions = None
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(StoreWorkflow)
+class StoreWorkflowAdmin(_StoreReadOnlyAdmin):
+    list_display = ('slug', 'status', 'status_changed_at', 'created_at')
+    readonly_fields = ('slug', 'status', 'name_zh', 'name_en', 'status_changed_at', 'created_at')
+
+
+@admin.register(StoreWorkflowAudit)
+class StoreWorkflowAuditAdmin(_StoreReadOnlyAdmin):
+    list_display = ('workflow_id', 'from_status', 'to_status', 'operator', 'created_at')
+    readonly_fields = ('workflow', 'from_status', 'to_status', 'operator', 'reason', 'created_at')
+
+
+@admin.register(StoreDemandSignup)
+class StoreDemandSignupAdmin(_StoreReadOnlyAdmin):
+    list_display = ('id', 'workflow_id', 'user_id', 'account_id', 'notify', 'created_at')
+    readonly_fields = ('id', 'workflow', 'user', 'account', 'notify', 'created_at')
+
+
+@admin.register(StoreLaunchNotice)
+class StoreLaunchNoticeAdmin(_StoreReadOnlyAdmin):
+    list_display = ('id', 'signup_id', 'channel', 'state', 'attempts', 'sent_at')
+    readonly_fields = ('id', 'signup', 'channel', 'state', 'failure_reason', 'attempts',
+                       'provider_reference', 'sent_at', 'created_at', 'updated_at')

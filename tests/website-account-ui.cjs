@@ -147,7 +147,7 @@ const source=name=>fs.readFileSync(path.join(__dirname,'../src/pages',name),'utf
  for(const lang of ['', '-en'])for(const width of [320,768,1113,1440]){
   await page.setViewportSize({width,height:1413});await page.goto(`http://127.0.0.1/pages/profile${lang}.html`);await page.locator('input[role=switch]').waitFor();
   assert.equal(await page.getByText(lang?'Back to website':'返回官网',{exact:true}).count(),0);
-  assert.equal(await page.locator('#r-menu a:not(.mobile-download)').count(),5);assert.equal(await page.locator('#r-menu .mobile-download').count(),1);assert.equal(await page.locator('input[role=switch]').isChecked(),true);
+  assert.equal(await page.locator('#r-menu a:not(.mobile-download)').count(),6);assert.equal(await page.locator('#r-menu .mobile-download').count(),1);assert.equal(await page.locator('input[role=switch]').isChecked(),true);
   assert.equal(await page.locator('#r-menu .mobile-download').getAttribute('href'),`download${lang}.html`);assert.equal(await page.locator('#r-menu .mobile-download').textContent(),lang?'Download':'下载');
   if(width===320){await page.locator('#r-menu-toggle').click();assert.equal(await page.locator('#r-menu .mobile-download').isVisible(),true);await page.keyboard.press('Escape');}
   if(width===1440)assert.equal(await page.locator('#r-menu .mobile-download').isVisible(),false);

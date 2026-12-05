@@ -2849,15 +2849,18 @@ window.SAGE_CATALOG = {
   button.disabled=false;
  }
  const homeConsultation=document.querySelector('#r-contact-form');if(homeConsultation)wireConsultation(homeConsultation);
- // The site itself is Sage App, so it is always the selected product; Sage Store stays visible but inert until it launches.
+ // The website itself is Sage App and stays the current product; on Sage Store pages (body.store) the Store is current instead.
  const productChevron='<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  const productCheck='<svg class="sage-product-check" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const onStorePage=document.body.classList.contains('store');
  let productMenus=0;
  function productSwitchers(){
   document.querySelectorAll(':is(.nav-links,.mobile-nav,.cp-links,#r-menu)>a[href$="#product"]').forEach(link=>{
    const home=link.getAttribute('href').replace(/#product$/,'')||(en?'index-en.html':'index.html'),id='sage-product-menu-'+(++productMenus);
    const root=document.createElement('div');root.className='sage-product';
-   root.innerHTML=`<button class="sage-product-toggle" type="button" aria-expanded="false" aria-controls="${id}">${text('产品','Product')}${productChevron}</button><div class="sage-product-menu" id="${id}" role="group" aria-label="${text('切换产品','Switch product')}" hidden><a class="sage-product-item" href="${home}" aria-current="true"><span class="sage-product-text"><b>Sage App</b><small>${text('你的出海 AI 团队','Your AI team for global commerce')}</small></span>${productCheck}</a><span class="sage-product-item" role="link" aria-disabled="true" tabindex="0"><span class="sage-product-text"><b>Sage Store<em>${text('即将上线','Coming soon')}</em></b><small>${text('按结果付费的出海工作流','Pay-per-outcome commerce workflows')}</small></span></span></div>`;
+   const appItem=`<a class="sage-product-item" href="${home}"${onStorePage?'':' aria-current="true"'}><span class="sage-product-text"><b>Sage App</b><small>${text('你的出海 AI 团队','Your AI team for global commerce')}</small></span>${onStorePage?'':productCheck}</a>`;
+   const storeItem=`<a class="sage-product-item" href="${pageURL('store')}"${onStorePage?' aria-current="true"':''}><span class="sage-product-text"><b>Sage Store</b><small>${text('按结果付费的出海工作流','Pay-per-outcome commerce workflows')}</small></span>${onStorePage?productCheck:''}</a>`;
+   root.innerHTML=`<button class="sage-product-toggle" type="button"${onStorePage?' aria-current="page"':''} aria-expanded="false" aria-controls="${id}">${text('产品','Product')}${productChevron}</button><div class="sage-product-menu" id="${id}" role="group" aria-label="${text('切换产品','Switch product')}" hidden>${appItem}${storeItem}</div>`;
    link.replaceWith(root);wireProductSwitcher(root);
   });
  }

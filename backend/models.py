@@ -557,3 +557,55 @@ class NotificationDelivery(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['notification','user','channel'], name='notification_delivery_unique')]
+
+class StoreWorkflow(models.Model):
+    slug = models.CharField(max_length=40, primary_key=True)
+    status = models.CharField(max_length=10, choices=[('preparing', 'preparing'), ('listed', 'listed')],
+                              default='preparing')
+    name_zh = models.CharField(max_length=60)
+    name_en = models.CharField(max_length=120)
+    status_changed_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(status__in=('preparing', 'listed')),
+                                              name='store_workflow_status_valid')]
+
+
+class StoreDemandSignup(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workflow = models.ForeignKey(StoreWorkflow, on_delete=models.PROTECT, related_name='signups')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    account = models.ForeignKey(BillingAccount, null=True, on_delete=models.PROTECT)
+    notify = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['workflow', 'user'], name='store_signup_unique')]
+
+
+class StoreWorkflowAudit(models.Model):
+    workflow = models.ForeignKey(StoreWorkflow, on_delete=models.PROTECT)
+    from_status = models.CharField(max_length=10)
+    to_status = models.CharField(max_length=10)
+    operator = models.CharField(max_length=120)
+    reason = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StoreLaunchNotice(models.Model):
+    """One launch-notice attempt ledger per signup; identifiers stay out of this table."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    signup = models.ForeignKey(StoreDemandSignup, on_delete=models.PROTECT, related_name='launch_notice')
+    channel = models.CharField(max_length=8, choices=[('email', 'email'), ('sms', 'sms')])
+    state = models.CharField(max_length=10, default='sending',
+                             choices=[(value, value) for value in ('sending', 'sent', 'failed')])
+    failure_reason = models.CharField(max_length=60, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    provider_reference = models.CharField(max_length=128, blank=True)
+    sent_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['signup'], name='store_launch_notice_unique')]

@@ -131,9 +131,11 @@ const sharedRoutes=['team','enterprise','docs','pricing','trial','download','che
 const retired=read('pages/product.html');
 assert.ok(retired.includes('<meta http-equiv="refresh" content="0;url=../index.html">')&&retired.includes("location.replace('../index.html')")&&retired.includes('noindex'),'Retired product route redirects home');
 assert.ok(!fs.existsSync(path.join(root,'pages/product-en.html')),'No English retired product route');
-// Navigation "产品" is a product switcher: Sage App is current, Sage Store is shown but inert.
+// Navigation "产品" is a product switcher: Sage App is current elsewhere, Sage Store is a live link and current on store pages.
 const shell=read('src/pages/site-shell.js');
-assert.ok(shell.includes('function productSwitchers()')&&shell.includes('aria-current="true"')&&shell.includes('role="link" aria-disabled="true"'),'Product switcher contract');
+assert.ok(shell.includes('function productSwitchers()')&&shell.includes('aria-current="true"'),'Product switcher contract');
+assert.ok(shell.includes("pageURL('store')")&&shell.includes("document.body.classList.contains('store')"),'Sage Store is a switcher link and the current product on store pages');
+assert.ok(!shell.includes('即将上线')||!shell.includes('Sage Store'),'No launch badge on the Sage Store switcher item');
 const publicNames=new Set(['index','team','enterprise','docs','pricing','download']);
 const indexedNames=new Set(['index','team','enterprise','docs']);
 const publicURL=filename=>'https://sagegogo.com/'+(filename==='index.html'?'':filename);
