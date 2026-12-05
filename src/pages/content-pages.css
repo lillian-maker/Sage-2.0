@@ -287,12 +287,6 @@ body[data-auth-page] #auth-reset-link{display:block;color:#396397}
 /* Full lockups retain their natural proportions instead of the old square icon. */
 .cp-brand img.sage-logo,body:not(.v1) :is(.r-brand,.billing-brand) img.sage-logo{display:block;width:112px;height:49px;object-fit:contain;max-width:none;filter:none}
 @media(max-width:600px){.cp-brand img.sage-logo,body:not(.v1) :is(.r-brand,.billing-brand) img.sage-logo{width:96px;height:42px}}
-/* Download entries stay visible; until an installer ships they announce the upcoming app. */
-.sage-toast{position:fixed;z-index:1000;max-width:min(320px,calc(100vw - 32px));padding:12px 16px;border-radius:10px;background:#14243a;color:#fff;font:500 14px/1.5 Arial,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 12px 32px #14243a33;opacity:0;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease;pointer-events:none}
-.sage-toast.is-visible{opacity:1;transform:none}
-.sage-toast::before{content:"";position:absolute;top:-5px;left:var(--arrow,50%);width:10px;height:10px;margin-left:-5px;background:inherit;transform:rotate(45deg)}
-.sage-toast[data-placement=top]::before{top:auto;bottom:-5px}
-@media(prefers-reduced-motion:reduce){.sage-toast{transition:none}}
 /* Operator and ICP filing, injected into every static footer by build.py. */
 :is(.footer,.cp-footer,.r-footer,.trial-footer){flex-wrap:wrap}
 .sage-legal{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:12px;line-height:1.7;color:#657487}

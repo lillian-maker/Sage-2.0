@@ -111,7 +111,7 @@ for(const removed of ['at-toolbar','at-scene-tools','id="at-status"','id="at-sea
 assert.ok(!read('src/pages/ai-team.js').includes('at-ensemble-left'));
 assert.ok(enterpriseHero.includes('ep-business-chain'));
 const enterpriseSource=read('src/pages/enterprise.html');
-assert.ok(enterpriseSource.includes('href="download.html" data-app-soon>下载 Sage'),'Standard product path leads to the app, not an unreleased trial');
+assert.ok(enterpriseSource.includes('href="download.html">下载 Sage'),'Standard product path leads to the app, not an unreleased trial');
 assert.ok(!enterpriseSource.includes('查看产品'));
 assert.ok(!enterpriseSource.includes('讨论企业需求'));
 assert.ok(!enterpriseSource.split('class="ep-section ep-faq"')[1].includes('<button'),'No duplicate closing consultation button');
