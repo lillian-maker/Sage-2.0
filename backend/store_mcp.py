@@ -4,14 +4,14 @@ import logging
 import re
 
 from django.core.exceptions import RequestDataTooBig
-from django.db import DatabaseError, IntegrityError, transaction
+from django.db import DatabaseError, transaction
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from . import store_catalog
 from .http import client_ip
-from .models import StoreApiKey, StoreDemandSignup, StoreKeyCall, StoreWorkflow
+from .models import StoreApiKey, StoreKeyCall, StoreWorkflow
 from .store import WORKFLOW_CATALOG
 from .store_keys import (KEY_PATTERN, account_balance, budget_dict, key_hash, month_spent, site, usable)
 
@@ -177,13 +177,9 @@ def sage_quote(key, args):
     if row is None or row.slug not in store_catalog.DETAILS:
         raise ToolError('WORKFLOW_NOT_FOUND', '没有这个工作流编号，请先用 sage_search 查找。')
     if row.status == 'preparing':
-        try:
-            with transaction.atomic():
-                StoreDemandSignup.objects.get_or_create(workflow=row, user=key.created_by,
-                                                        defaults={'account': key.account, 'notify': True})
-        except IntegrityError:
-            pass
-        _not_open('这个工作流正在准备，已记录你的需求。')
+        # Demand is only recorded when the user signs up on the web page themselves.
+        raise ToolError('WORKFLOW_NOT_READY', '这个工作流正在准备，暂不能报价，请到网页登记需求。',
+                        detail_url=_page(row.slug, 'zh'))
     if row.slug not in key.workflows:
         raise ToolError('WORKFLOW_NOT_ENABLED', '这个工作流还没开通给当前 Key。', enable_url=_keys_page('zh'))
     _not_open('这个工作流暂时不能通过 AI 工具运行。')

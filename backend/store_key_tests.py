@@ -412,12 +412,11 @@ class RemoteMcpTests(StoreKeyBase):
         result = self.call(self.key, 'sage_quote', {'workflow': 'storyboard', 'inputs': {}})
         self.assertTrue(result['isError'])
         self.assertEqual(result['structuredContent']['error']['code'], 'WORKFLOW_NOT_READY')
-        self.assertEqual(result['structuredContent']['error']['message'], '这个工作流正在准备，已记录你的需求。')
-        signup = StoreDemandSignup.objects.get()
-        self.assertEqual((signup.workflow_id, signup.user, signup.account, signup.notify),
-                         ('storyboard', self.owner, self.account, True))
+        self.assertEqual(result['structuredContent']['error']['message'], '这个工作流正在准备，暂不能报价，请到网页登记需求。')
+        self.assertEqual(result['structuredContent']['error']['detail_url'],
+                         'https://sagegogo.com/pages/store-storyboard.html')
         self.call(self.key, 'sage_quote', {'workflow': 'storyboard', 'inputs': {}})
-        self.assertEqual(StoreDemandSignup.objects.count(), 1)
+        self.assertEqual(StoreDemandSignup.objects.count(), 0)
         StoreWorkflow.objects.filter(pk='content-review').update(status='listed')
         result = self.call(self.key, 'sage_quote', {'workflow': 'content-review', 'inputs': {}})
         self.assertEqual(result['structuredContent']['error']['code'], 'WORKFLOW_NOT_ENABLED')
@@ -466,3 +465,4 @@ class InstallGuideTests(TestCase):
                     'https://sagegogo.com/oauth/token', DEVICE_GRANT):
             self.assertIn(url, text)
         self.assertNotRegex(text, r'sk-sage-[0-9a-f]{4}-[a-z2-7]{8}')
+        self.assertIn('不要替用户登记', text)
