@@ -1606,7 +1606,7 @@ def accept_business_invitation(user, invitation_id):
 
 @transaction.atomic
 def organization_summary(account, *, offset=0, viewer=None, admin_actor=None):
-    """Admin roster or authenticated viewer's own limits; never returns funds."""
+    """Admin roster or authenticated viewer's own limits; only the admin roster carries the shared balance."""
     from fractions import Fraction
     from backend.models import Membership, MemberRemoval
     from .models import PaidSeat, CreditEntry
@@ -1645,6 +1645,11 @@ def organization_summary(account, *, offset=0, viewer=None, admin_actor=None):
             raise ValueError('FORBIDDEN')
     total = members.count()
     items = []
+    shared_cycle_entries = CreditEntry.objects.filter(batch__account=account,batch__seat__isnull=True).filter(
+        Q(batch__source='purchased')|Q(batch__source='subscription',
+            batch__subscription_period__snapshot__entitlements__resource_mode='shared_included')).filter(
+        Q(reservation__shared_task__isnull=True,reservation__shared_period_start=start)|
+        Q(reservation__shared_task__isnull=False,created_at__gte=start,created_at__lt=end)) if start else CreditEntry.objects.none()
     page_members = list(members[offset:offset+50])
     removals = {row.membership_id:row for row in MemberRemoval.objects.filter(account=account,
         membership_id__in=[member.pk for member in page_members]).order_by('created_at', 'pk')}
@@ -1659,13 +1664,7 @@ def organization_summary(account, *, offset=0, viewer=None, admin_actor=None):
         limit = member.shared_limit_changes.order_by('-version').first()
         used,reserved = Fraction(0),Fraction(0)
         if start:
-            entries = CreditEntry.objects.filter(batch__account=account,batch__seat__isnull=True,
-                reservation__membership=member).filter(
-                Q(batch__source='purchased')|Q(batch__source='subscription',
-                    batch__subscription_period__snapshot__entitlements__resource_mode='shared_included')).filter(
-                Q(reservation__shared_task__isnull=True,reservation__shared_period_start=start)|
-                Q(reservation__shared_task__isnull=False,created_at__gte=start,created_at__lt=end)
-            ).select_related('reservation')
+            entries = shared_cycle_entries.filter(reservation__membership=member).select_related('reservation')
             for entry in entries:
                 if entry.kind == 'settle':
                     used += _quantity(entry.quantity)
@@ -1688,6 +1687,8 @@ def organization_summary(account, *, offset=0, viewer=None, admin_actor=None):
             'seat_release_pending':bool(pending and not member.is_active),
             'total_credits':_text(total_credits),
             'seat_position':seat.position if seat else None,'shared_limit':limit.quantity if limit else None,
+            'shared_limit_version':limit.version if limit else 0,
+            'can_set_shared_limit':bool(admin_actor and member.role != 'owner' and member.is_active),
             'shared_used':_text(used) if start else None,'shared_reserved':_text(reserved) if start else None,
             'can_remove':bool(can_remove and member.is_active and member.role != 'owner' and member.user_id != admin_actor.pk),
             'removed_at':removals[member.pk].created_at.isoformat() if member.pk in removals else None,
@@ -1696,7 +1697,14 @@ def organization_summary(account, *, offset=0, viewer=None, admin_actor=None):
         return {'account_id':str(account.pk),'member':items[0],
             'subscription_active':bool(period),'period_start':start.isoformat() if start else None,
             'period_end':end.isoformat() if end else None,'can_edit':False}
+    from .billing import _business_task_credit_scope
+    shared_available = sum((value for _,value in _business_task_credit_scope(account)['batches']), Fraction(0))
+    # Members only: business API key runs are budgeted per key and never count toward member caps.
+    members_used = sum((_quantity(value) for value in shared_cycle_entries.filter(kind='settle',
+        reservation__membership__isnull=False).values_list('quantity',flat=True)), Fraction(0)) if start else None
     return {'account_id':str(account.pk),'members':items,'total_members':total,'offset':offset,
+        'shared_credits':{'available':_text(shared_available),
+            'members_used':_text(members_used) if members_used is not None else None},
         'next_paid_period':{'id':str(next_period.pk), 'starts_at':next_period.starts_at.isoformat(),
             'ends_at':next_period.ends_at.isoformat(), 'seat_count':_period_seats(next_period).count(),
             'uncovered_seat_items':[{'id':str(seat.pk), 'position':seat.position, 'membership_id':seat.membership_id}

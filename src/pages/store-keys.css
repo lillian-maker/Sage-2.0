@@ -101,10 +101,10 @@ html:has(.store-dialog[open]){overflow:hidden}
 /* Narrow screens: each table row becomes a card with the column name before every cell. */
 @media(max-width:760px){
  .is-stack .profile-business-table,.is-stack .profile-business-table tbody,.is-stack .profile-business-table tr,.is-stack .profile-business-table td{display:block;min-width:0!important;width:auto}
- .is-stack .profile-business-table thead{display:none}
+ .is-stack .profile-business-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
  .is-stack .profile-business-table tr{padding:10px 0;border-bottom:1px solid #e4e9ef}
  .is-stack .profile-business-table td{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:4px 0;border:0}
- .is-stack .profile-business-table td::before{content:attr(data-label);color:#526171;font-size:13px;line-height:1.6}
+ .is-stack .profile-business-table td::before{content:attr(data-label);content:attr(data-label) / "";color:#526171;font-size:13px;line-height:1.6}
  .is-stack .profile-business-table td[colspan]{display:block}
  .is-stack .profile-business-table td[colspan]::before{content:none}
  .store-narrow__head h1{font-size:24px}.store-code{gap:4px}.store-code span{width:32px;height:44px;font-size:18px}.store-grid2{grid-template-columns:1fr}
@@ -202,3 +202,36 @@ button.acct-link{border:0;background:none;padding:0;font:inherit;font-size:14px;
 @media(max-width:1180px){.acct-keys{grid-template-columns:1fr}}
 @media(max-width:760px){.acct-head{flex-direction:column;gap:12px}.acct-budget__row{flex-direction:column;align-items:flex-start;gap:8px}.acct-budget__num{flex-wrap:wrap;white-space:normal}.acct-detail{padding:18px}.acct-detail__head{flex-direction:column}.acct-kv{grid-template-columns:112px minmax(0,1fr)}.acct-secret{flex-direction:column;align-items:stretch}.acct-secret .cp-button{align-self:flex-start}}
 @media(max-width:380px){.acct-kv{grid-template-columns:88px minmax(0,1fr)}.acct-budget{padding:16px}.acct-key{padding:14px}.acct-key__meta{flex-wrap:wrap}}
+/* Runs, acceptance and appeals, Store usage and member shared-credit limits in the account area. */
+.page-profile .sage-profile aside a{position:relative}
+.acct-badge{margin-left:auto;min-width:20px;padding:0 6px;border-radius:10px;background:#396397;color:#fff;font-size:12px;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.acct-console .profile-business-table td small{display:block;margin-top:2px;font-size:13px;color:#526171}
+.acct-console .profile-business-table td small .store-mono{display:inline;margin:0}
+.acct-console .profile-business-table td>.acct-link:only-child{min-height:0}
+.acct-wide .profile-business-table{min-width:880px}
+.acct-soon{color:#7c6237}
+.acct-row-actions{display:flex;gap:4px 14px;flex-wrap:wrap}
+.acct-row-actions .acct-link{min-height:24px}
+.acct-row-actions .acct-link.is-danger{color:#b53b38}
+.acct-roster .profile-business-table{min-width:720px}
+.acct-row-actions .acct-link:disabled{opacity:.5;cursor:not-allowed;text-decoration:none}
+.acct-filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.acct-filters select{min-width:140px;min-height:44px;border:1px solid #d7e2ed;border-radius:8px;background:#fff;padding:8px;font:inherit;font-size:14px;color:#202b38}
+.acct-usage-note{margin-top:12px}
+.acct-console .usage-tabs{margin-bottom:16px}
+.acct-console .profile-business-table tr.acct-total td{font-weight:500;background:#f8fafc}
+.acct-console>p:not([class]){font-size:14px;line-height:1.7;color:#526171;margin:0}
+.acct-console[data-store-view] .acct-saved:empty{display:none}
+.acct-panel:not(:empty){margin-top:20px;padding:20px;border:1px solid #e4e9ef;border-radius:12px;background:#fff}
+.acct-panel h3{font-size:16px;font-weight:500;color:#202b38;margin:0 0 8px}
+.acct-panel h3:focus{outline:none}
+.acct-panel p{font-size:14px;line-height:1.7;color:#202b38;margin:12px 0 0}
+.acct-panel p.store-small{font-size:13px;color:#526171}
+.acct-panel p[role=status]{color:#b53b38;font-size:13px}
+.acct-panel p[role=status]:empty{display:none}
+.acct-panel .store-field:first-of-type{margin-top:12px}
+.acct-panel textarea.store-input{width:100%;min-height:96px;resize:vertical}
+.acct-panel input[type=file]{font:inherit;font-size:14px;max-width:100%}
+.acct-panel .acct-actions{margin-top:16px}
+.acct-dialog .store-panel__foot .grow:empty{visibility:hidden}
+@media(max-width:760px){.acct-badge{margin-left:4px}.acct-filters select{flex:1 1 100%;min-width:0;width:100%}.acct-panel:not(:empty){padding:16px}}

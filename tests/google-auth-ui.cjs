@@ -29,6 +29,7 @@ const root=path.resolve(__dirname,'..'),source=name=>fs.readFileSync(path.join(r
    if(url.pathname==='/api/account/sessions')return json({items:[],next_offset:null});
    if(url.pathname==='/api/account/preferences')return json({product_updates:false});
    if(url.pathname==='/api/account/deletion-eligibility')return json({available:false,eligible:true,blockers:[],policy_version:'',request:null});
+   if(url.pathname==='/api/store/runs')return json({items:[],counts:{review:0},offset:0,next_offset:null});
    throw Error('Unexpected API '+url.pathname);
   }
   if(/\/auth(?:-en)?\.html$/.test(url.pathname))return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'dist/pages',path.basename(url.pathname)))});

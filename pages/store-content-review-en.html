@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Industrial-grade content review · Sage Store</title>
   <link rel="icon" href="../assets/favicon.svg">
-  <link rel="stylesheet" href="billing.css?v=ebcfaa9cf7fc"><link rel="stylesheet" href="content-pages.css?v=44d373c666e4"><link rel="stylesheet" href="store.css?v=4ab1d741180a">
-  <script src="store.js?v=834c6d276dc6" defer></script>
+  <link rel="stylesheet" href="billing.css?v=ebcfaa9cf7fc"><link rel="stylesheet" href="content-pages.css?v=44d373c666e4"><link rel="stylesheet" href="store.css?v=56b6bc83d5b6">
+  <script src="store.js?v=2a0060b799bb" defer></script>
 <script src="site-shell.js?v=50f2f15739e7" defer></script>
 <meta name="description" content="Industrial-grade content review: per-image checks against design and compliance rules with itemized reports. In preparation; register your interest.">
 <meta name="robots" content="noindex,nofollow">
@@ -25,13 +25,20 @@
         <p class="store-lead">Reviews product and scene images against design specs and compliance rules: measures safety distances between objects and gives a pass or fail for each legal, wording, platform and design rule.</p>
         <div class="store-status"><img src="icons/info-circle.svg?v=328bdf233ff0" alt=""><span><b>In preparation: </b>you can't try it or get a quote yet. Register interest and we'll let you know when it's listed.</span></div>
         <section class="store-sec"><h2>Outcome unit and price</h2><dl class="store-kv"><div><dt>Outcome unit</dt><dd>One review report per image</dd></div><div><dt>Cost per run</dt><dd>10 credits / image (placeholder price)</dd></div><div><dt>Pricing type</dt><dd>Per deliverable</dd></div></dl></section>
-        <section class="store-sec"><h2>What you provide</h2><ul><li>A set of images, up to 20; png, jpg or webp, each under 20 MB</li><li>Category (first release: breast pumps, baby products)</li><li>Review standard: the platform's general standard, or your own uploaded with the order</li></ul><p class="store-small" style="margin-top:8px">If the category is missing, you'll be asked before the run starts.</p></section>
-        <section class="store-sec"><h2>Deliverables</h2><p>One review report per image: a result for each rule (Pass / Fail / Undetermined), category, basis and on-image marks; each batch also gets a summary sheet. A sample is provided at launch.</p></section>
-        <section class="store-sec"><h2>Outcome definition</h2><div class="store-four"><div><span>One run</span><p>The review report for one image</p></div><div><span>Not charged</span><p>The image can't be read, its format isn't supported or it's over 20 MB; or every rule on it is "Undetermined"</p></div><div><span>Your standard</span><p>We follow the standard you provide and cite it; errors in the standard itself are not refunded</p></div><div><span>How to appeal</span><p>Appeal on the result page within 3 days of delivery; we reply within 2 business days</p></div></div></section>
+        <section class="store-sec"><h2>What you provide</h2><ul><li>A set of images, up to 20; png, jpg or webp, each under 20 MB</li><li>Category (pick one): breast pumps, baby products, home textiles, home goods, feeding, apparel, skincare, maternity or FMCG</li><li>Review standard: the platform's general standard (uploading your own isn't supported yet)</li></ul><p class="store-small" style="margin-top:8px">If the category is missing, you'll be asked before the run starts.</p></section>
+        <section class="store-sec"><h2>Deliverables</h2><p>One review report per image: it lists only the Fail and Undetermined items, each with its category, basis and location (text issues quote the original wording; image issues are marked on the picture), and ends with what this review covered. Each batch also gets a summary sheet (CSV). A sample is provided at launch.</p></section>
+        <section class="store-sec"><h2>Outcome definition</h2><div class="store-four"><div><span>One run</span><p>The review report for one image</p></div><div><span>Not charged</span><p>The image can't be read, its format isn't supported or it's over 20 MB; the image has nothing to review; or the image couldn't be fully reviewed</p></div><div><span>Review standard</span><p>Reviewed against the platform's general standard; uploading your own isn't supported yet</p></div><div><span>How to appeal</span><p>Appeal on the result page within 3 days of delivery; we reply within 2 business days</p></div></div></section>
         <section class="store-sec" style="border:0"><h2>What it doesn't do</h2><p>It doesn't edit images and doesn't recognize materials yet. Compliance results rely only on the platform rule base and are not legal advice.</p></section>
       </div>
       <aside class="store-aside"><div class="store-buy"><div class="store-buy__price"><b>10 credits</b><span>/ image · placeholder price</span></div>
-        <p class="store-buy__note">In preparation: no trial, quotes or AI tool connection yet.<br>Register interest and we'll let you know when it's listed.</p>
+        <p class="store-buy__note" data-store-prep>In preparation: no trial, quotes or AI tool connection yet.<br>Register interest and we'll let you know when it's listed.</p>
+        <div data-store-run hidden>
+          <p class="store-buy__note">Every run is quoted first; credits are charged only for qualified results, <br>and you can appeal within 3 days of delivery.</p>
+          <div class="store-buy__trial" data-store-trial><span>First free trial</span><b>5 images</b></div>
+          <a class="button primary" href="store-run-en.html" data-store-run-link>Sign in to try</a>
+          <button class="button secondary" type="button" id="store-copy-prompt">Connect another AI tool</button>
+          <p class="store-buy__sub">Copy one sentence and paste it into ChatGPT, Claude, Coze or another AI tool</p>
+        </div>
         <div data-store-signup="content-review">
           <label class="store-notify"><input type="checkbox" data-store-notify checked><span>Notify me when it's listed<small>By text to your bound phone, or by email to your sign-up address if no phone is bound.</small></span></label>
           <p class="store-buy__hint" data-store-updates-off hidden>You've turned off "Product updates", so we can't notify you when it's listed. <a href="profile-en.html#notifications">Turn it on in Settings</a></p>

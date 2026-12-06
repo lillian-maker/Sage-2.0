@@ -1439,14 +1439,21 @@ Sage Store 与 Sage 共用 credits	Sage Store and Sage share credits
 按设计规范和合规规则审核商品或场景图片：测量物体之间的安全距离，并对法务合规、措辞、平台规则、设计常识逐项给出是否符合。	Reviews product and scene images against design specs and compliance rules: measures safety distances between objects and gives a pass or fail for each legal, wording, platform and design rule.
 <dd>每张图一份审核报告</dd>	<dd>One review report per image</dd>
 一组图片，最多 20 张；png、jpg、webp，单张小于 20 MB	A set of images, up to 20; png, jpg or webp, each under 20 MB
-品类（首批：吸奶器、婴幼儿用品）	Category (first release: breast pumps, baby products)
-审核规范：平台通用规范，或随单上传自己的规范	Review standard: the platform's general standard, or your own uploaded with the order
+品类（选一个）：吸奶器、婴幼儿、家纺、家居、喂养、服纺、护肤、孕产、快消	Category (pick one): breast pumps, baby products, home textiles, home goods, feeding, apparel, skincare, maternity or FMCG
+审核规范：平台通用规范（暂不支持上传自己的规范）	Review standard: the platform's general standard (uploading your own isn't supported yet)
 缺少品类时，运行前会先问你。	If the category is missing, you'll be asked before the run starts.
-每张图一份审核报告：逐项结论（符合 / 不符合 / 无法判断）、类别、依据说明、图上标注位置；一批图另附一份汇总表。样例在上架时提供。	One review report per image: a result for each rule (Pass / Fail / Undetermined), category, basis and on-image marks; each batch also gets a summary sheet. A sample is provided at launch.
+每张图一份审核报告：只列出不符合和无法判断的条目，写明类别、依据说明和问题位置（文字问题引用原文，画面问题在图上标出），底部写明本次覆盖范围；一批图另附一份汇总表（CSV）。样例在上架时提供。	One review report per image: it lists only the Fail and Undetermined items, each with its category, basis and location (text issues quote the original wording; image issues are marked on the picture), and ends with what this review covered. Each batch also gets a summary sheet (CSV). A sample is provided at launch.
 一张图的审核报告	The review report for one image
-图片无法读取、格式不支持或超过 20 MB；这张图所有规则都“无法判断”	The image can't be read, its format isn't supported or it's over 20 MB; or every rule on it is "Undetermined"
-企业知识	Your standard
-按你提供的规范执行并标注出处；规范本身写错不退 credits	We follow the standard you provide and cite it; errors in the standard itself are not refunded
+图片无法读取、格式不支持或超过 20 MB；图里没有可审核的内容；这张图没能完整审核	The image can't be read, its format isn't supported or it's over 20 MB; the image has nothing to review; or the image couldn't be fully reviewed
+审核规范	Review standard
+按平台通用规范审核；暂不支持上传自己的规范	Reviewed against the platform's general standard; uploading your own isn't supported yet
+运行前先报价；交付合格才扣 credits，	Every run is quoted first; credits are charged only for qualified results, 
+交付后 3 天内可申诉。	and you can appeal within 3 days of delivery.
+首次免费试用	First free trial
+5 张图	5 images
+登录后试用	Sign in to try
+接入其他 AI 工具	Connect another AI tool
+复制一句话，粘贴到 ChatGPT、Claude、扣子等 AI 工具	Copy one sentence and paste it into ChatGPT, Claude, Coze or another AI tool
 不修改图片；本期不识别材质；合规结论只依据平台规则库，不构成法律意见。	It doesn't edit images and doesn't recognize materials yet. Compliance results rely only on the platform rule base and are not legal advice.
 按你给的来源和条件，采集电商平台和社媒的公开数据，交付结构化数据集，每条记录都带出处。	Give the sources and filters; get public e-commerce and social data as a structured dataset with a source for every record.
 <dd>每条有效记录</dd>	<dd>One valid record</dd>
@@ -1475,6 +1482,13 @@ Sage Store 与 Sage 共用 credits	Sage Store and Sage share credits
 链接已带上码，只需核对。	The link already filled in the code; just check it.
 正在读取授权信息…	Loading authorization…
 请启用 JavaScript 后完成授权。	Enable JavaScript to finish authorizing.
+网页运行	Run on the web
+正在读取…	Loading…
+请启用 JavaScript 后使用网页运行。	Enable JavaScript to run it on the web.
+确认超出单次上限的费用	Confirm a charge over the per-run limit
+确认一笔超出单次上限的费用	Confirm a charge over the per-run limit
+正在读取报价…	Loading the quote…
+请启用 JavaScript 后确认。	Enable JavaScript to confirm.
 """
 
 def translate_store(text):
@@ -1598,13 +1612,13 @@ def build_localized_pages(root):
     titles = {'team':'AI 团队','enterprise':'企业服务','pricing':'价格','docs':'文档','download':'下载 Sage','product':'产品方案','privacy':'隐私政策','terms':'服务条款'}
     scripts = {'team':['catalog-data','team-page'], 'enterprise':['info-pages'], 'pricing':['info-pages'], 'product':['catalog-data','catalog']}
     for path in source.glob('*.js'):
-        if path.stem in {'billing', 'auth', 'profile', 'notifications', 'docs-page', 'docs-articles-en', 'store', 'store-device'}:
+        if path.stem in {'billing', 'auth', 'profile', 'notifications', 'docs-page', 'docs-articles-en', 'store', 'store-device', 'store-run', 'store-confirm'}:
             continue  # Account, billing and store use explicit bilingual copy, not substring translation.
         if path.stem == 'catalog':
             continue  # Unreleased product-design route; not linked from English navigation.
         code = english_links(translate(path.read_text(encoding='utf-8')))
         (destination / (path.stem + '-en.js')).write_text(code, encoding='utf-8')
-    store_pages = {'store', 'store-content-review', 'store-storyboard', 'store-data-collect', 'store-ad-diagnosis', 'store-viral-remake', 'store-device'}
+    store_pages = {'store', 'store-content-review', 'store-storyboard', 'store-data-collect', 'store-ad-diagnosis', 'store-viral-remake', 'store-device', 'store-run', 'store-confirm'}
     for path in source.glob('*.html'):
         html = path.read_text(encoding='utf-8')
         if path.stem in store_pages:

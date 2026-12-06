@@ -1,0 +1,25 @@
+# Sage Store content-review workbench. Append after compose.yaml, compose.offline.yaml and
+# compose.egress.yaml once the workbench address and service key exist; without this overlay
+# web runs fail at submission and their reservations are released (backend/store_review.py).
+# The service key (`key_id.secret`) goes in auth_credentials.json as SAGE_STORE_REVIEW_KEY,
+# never here; on the host the file is owner 10001:10001, mode 0400 (see compose.auth.yaml).
+# The workbench host must also be listed in SAGE_STORE_EGRESS_HOSTS for compose.egress.yaml.
+# Appeal and launch notices keep their template approval flags at "0" until each template is
+# approved; until then only in-site notifications are sent.
+services:
+  app:
+    environment:
+      SAGE_STORE_REVIEW_MCP_URL: ${SAGE_STORE_REVIEW_MCP_URL:?Set the workbench MCP address}
+      SAGE_STORE_APPEAL_SMS_TEMPLATE_ID: ${SAGE_STORE_APPEAL_SMS_TEMPLATE_ID:-}
+      SAGE_STORE_APPEAL_SES_TEMPLATE_ID: ${SAGE_STORE_APPEAL_SES_TEMPLATE_ID:-}
+      SAGE_STORE_APPEAL_SMS_TEMPLATE_APPROVED: "0"
+      SAGE_STORE_LAUNCH_SMS_TEMPLATE_ID: ${SAGE_STORE_LAUNCH_SMS_TEMPLATE_ID:-}
+      SAGE_STORE_LAUNCH_SES_TEMPLATE_ID: ${SAGE_STORE_LAUNCH_SES_TEMPLATE_ID:-}
+      SAGE_STORE_LAUNCH_SMS_TEMPLATE_APPROVED: "0"
+    secrets:
+      - source: auth_credentials
+        target: auth_credentials.json
+
+secrets:
+  auth_credentials:
+    file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/auth_credentials.json"

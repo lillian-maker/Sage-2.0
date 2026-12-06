@@ -80,10 +80,14 @@ def month_start(now):
 
 
 def month_spent(account, key=None):
-    """Credits settled this calendar month by Store runs started with keys.
+    """Credits settled this calendar month by Store runs started with keys (net of appeal refunds)."""
+    from .store_runs import month_spent as spent
+    return spent(account, key)
 
-    Quotes and runs are not open yet, so no key can have spent anything."""
-    return 0
+
+def month_reserved(account, key=None):
+    from .store_runs import month_reserved as reserved
+    return reserved(account, key)
 
 
 def display(key):
@@ -104,7 +108,8 @@ def _recent(keys):
 def key_dict(key, now):
     return {'id': str(key.pk), 'name': key.name, 'display': display(key), 'prefix': key.display_prefix,
             'last4': key.last4, 'workflows': list(key.workflows), 'monthly_budget': key.monthly_budget,
-            'per_run_cap': key.per_run_cap, 'month_used': str(month_spent(key.account, key)), 'reserved': '0',
+            'per_run_cap': key.per_run_cap, 'month_used': str(month_spent(key.account, key)),
+            'reserved': str(month_reserved(key.account, key)),
             'validity_days': key.validity_days, 'expires_at': key.expires_at.isoformat(),
             'rotation_ends_at': key.rotation_ends_at.isoformat() if key.rotation_ends_at else None,
             'last_used_at': key.last_used_at.isoformat() if key.last_used_at else None,
@@ -120,10 +125,13 @@ def budget_dict(account):
             'remaining': None if monthly is None else str(max(0, monthly - used))}
 
 
-def workflows_list():
+def workflows_list(account=None):
+    """Beta accounts see their beta workflows as listed."""
+    from .store_runs import beta_slugs
+    beta = beta_slugs(account) if account is not None else set()
     rows = sorted(StoreWorkflow.objects.all(), key=lambda row: (_ORDER.get(row.slug, len(_ORDER)), row.slug))
-    return [{'slug': row.slug, 'name_zh': row.name_zh, 'name_en': row.name_en, 'status': row.status}
-            for row in rows]
+    return [{'slug': row.slug, 'name_zh': row.name_zh, 'name_en': row.name_en,
+             'status': 'listed' if row.slug in beta else row.status} for row in rows]
 
 
 def account_balance(account):
@@ -159,19 +167,22 @@ def _name(value, limit=60):
     return value
 
 
-def _workflows(value, current=()):
-    """Only listed workflows can be newly enabled; ones already on the key may stay."""
+def _workflows(value, current=(), account=None):
+    """Only listed (or beta, for this account) workflows can be newly enabled; ones already on the key may stay."""
+    from .store_runs import beta_slugs
     if (not isinstance(value, list) or len(value) > len(_ORDER) or
             any(not isinstance(slug, str) for slug in value) or len(set(value)) != len(value)):
         raise ValueError('INVALID_REQUEST')
     listed = set(StoreWorkflow.objects.filter(status='listed').values_list('slug', flat=True))
+    if account is not None:
+        listed |= beta_slugs(account)
     if any(slug not in listed and slug not in current for slug in value):
         raise ValueError('INVALID_REQUEST')
     return sorted(value, key=lambda slug: _ORDER.get(slug, len(_ORDER)))
 
 
-def _key_settings(data):
-    result = {'name': _name(data['name']), 'workflows': _workflows(data['workflows']),
+def _key_settings(data, account=None):
+    result = {'name': _name(data['name']), 'workflows': _workflows(data['workflows'], account=account),
               'monthly_budget': _credits(data['monthly_budget']), 'per_run_cap': _credits(data['per_run_cap'])}
     if type(data['validity_days']) is not int or data['validity_days'] not in VALIDITY_DAYS:
         raise ValueError('INVALID_REQUEST')
@@ -270,7 +281,7 @@ def console(request):
         'role': member.role, 'can_manage': member.role == 'owner', 'can_revoke': True,
         'limit': KEY_LIMIT, 'count': len(keys), 'at_limit': _limit_reached(account, now),
         'budget': budget_dict(account), 'balance': balance, 'balance_scope': scope,
-        'keys': [key_dict(key, now) for key in keys], 'workflows': workflows_list()})
+        'keys': [key_dict(key, now) for key in keys], 'workflows': workflows_list(account)})
 
 
 @sensitive_variables()
@@ -283,7 +294,7 @@ def create(request):
         return _forbidden(request, owner=True)
     _query(request, ())
     settings_ = _key_settings(payload(request, ('name', 'workflows', 'monthly_budget', 'per_run_cap',
-                                                'validity_days')))
+                                                'validity_days')), member.account)
     now = timezone.now()
     with transaction.atomic():
         account = BillingAccount.objects.select_for_update().get(pk=member.account_id)
@@ -329,7 +340,7 @@ def update(request, key_id):
         if 'name' in data:
             key.name = _name(data['name'])
         if 'workflows' in data:
-            key.workflows = _workflows(data['workflows'], key.workflows)
+            key.workflows = _workflows(data['workflows'], key.workflows, key.account)
         if 'monthly_budget' in data:
             key.monthly_budget = _credits(data['monthly_budget'])
         if 'per_run_cap' in data:
@@ -510,7 +521,7 @@ def device_account(request):
                                    'last_used_at': key.last_used_at.isoformat() if key.last_used_at else None,
                                    'status': key_status(key, now)} for key in keys],
                          'count': len(keys), 'limit': KEY_LIMIT, 'at_limit': _limit_reached(member.account, now),
-                         'budget': budget_dict(member.account), 'workflows': workflows_list()})
+                         'budget': budget_dict(member.account), 'workflows': workflows_list(member.account)})
 
 
 def device_confirm(request):
@@ -518,7 +529,7 @@ def device_confirm(request):
     _query(request, ())
     data = payload(request, ('code', 'account_id', 'replace_key_id', 'name', 'workflows', 'monthly_budget',
                              'per_run_cap', 'validity_days'))
-    settings_ = _key_settings(data)
+    settings_ = _key_settings(data, getattr(_member(request.user, data['account_id']), 'account', None))
     now = timezone.now()
     with transaction.atomic():
         grant, failed = _grant_for(request, data['code'], lock=True)

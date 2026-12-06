@@ -127,6 +127,13 @@ class StoreWorkflowStatusCommandTests(TestCase):
         call_command('store_workflow_status', *args, stdout=out, **kwargs)
         return json.loads(out.getvalue())
 
+    def test_placeholder_price_blocks_listing(self):
+        with self.assertRaisesMessage(CommandError, 'PRICE_PLACEHOLDER'):
+            self.run_command('storyboard', 'listed', operator='ops fixture', reason='fixture review', confirm=True)
+        self.assertEqual(StoreWorkflow.objects.get(pk='storyboard').status, 'preparing')
+        self.assertEqual(StoreWorkflowAudit.objects.count(), 0)
+
+    @patch.dict('backend.store_catalog.PRICES', {'storyboard': (300, False)})
     def test_dry_run_confirm_and_audit(self):
         dry = self.run_command('storyboard', 'listed', operator='ops fixture', reason='fixture review')
         self.assertEqual(dry, {'workflow': 'storyboard', 'from_status': 'preparing',

@@ -56,14 +56,31 @@ def workflows(request):
         raise ValueError('INVALID_REQUEST')
     rows = sorted(StoreWorkflow.objects.all(),
                   key=lambda row: (_WORKFLOW_ORDER.get(row.slug, len(_WORKFLOW_ORDER)), row.slug))
+    from .store_catalog import PRICES
+    from .store_runs import RUNNABLE, beta_slugs, trial_available
+    from .views import membership
     signups = {}
     product_updates = None
+    account = None
     if request.user.is_authenticated:
         signups = {row.workflow_id: row for row in StoreDemandSignup.objects.filter(user=request.user)}
         product_updates = _product_updates(request.user)
-    items = [{'slug': row.slug, 'status': row.status, 'name_zh': row.name_zh, 'name_en': row.name_en,
-              'signup': _signup_dict(signups[row.slug]) if row.slug in signups else None} for row in rows]
+        member = membership(request)
+        account = member.account if member else None
+    beta = beta_slugs(account) if account is not None else set()
+    items = []
+    for row in rows:
+        # Beta accounts see the listed page; nothing marks it as a beta to them.
+        status = 'listed' if row.slug in beta else row.status
+        item = {'slug': row.slug, 'status': status, 'name_zh': row.name_zh, 'name_en': row.name_en,
+                'signup': _signup_dict(signups[row.slug]) if row.slug in signups else None,
+                'runnable': status == 'listed' and row.slug in RUNNABLE,
+                'unit_price': PRICES.get(row.slug, (None, True))[0]}
+        if account is not None and item['runnable']:
+            item['trial_available'] = trial_available(account, row)
+        items.append(item)
     response = JsonResponse({'authenticated': request.user.is_authenticated,
+                             'account_id': str(account.pk) if account else None,
                              'product_updates': product_updates, 'items': items})
     response['Cache-Control'] = 'no-store'
     return response
@@ -97,11 +114,13 @@ def signup(request):
     return JsonResponse({'workflow': workflow.slug, **_signup_dict(item), 'created': True}, status=201)
 
 
-def sms_channel_ready():
-    """Launch SMS needs the verified real-delivery transport AND its own approved template."""
-    template = settings.STORE_LAUNCH_SMS_TEMPLATE_ID
+def sms_channel_ready(template=None, approved=None):
+    """Store SMS needs the verified real-delivery transport AND its own approved template
+    (launch notice by default; appeal results pass theirs)."""
+    if template is None:
+        template, approved = settings.STORE_LAUNCH_SMS_TEMPLATE_ID, settings.STORE_LAUNCH_SMS_TEMPLATE_APPROVED
     required = ('SMS_SECRET_ID', 'SMS_SECRET_KEY', 'SMS_REGION', 'SMS_SDK_APP_ID', 'SMS_SIGN')
-    return bool(settings.STORE_LAUNCH_SMS_TEMPLATE_APPROVED and
+    return bool(approved and
         isinstance(template, str) and re.fullmatch(r'[1-9][0-9]*', template) and
         settings.AUTH_PHONE_ENABLED and settings.SMS_REAL_DELIVERY_VERIFIED and
         all(isinstance(getattr(settings, key, None), str) and getattr(settings, key).strip()

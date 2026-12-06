@@ -676,3 +676,190 @@ class StoreKeyCall(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=['key', '-created_at'], name='store_key_call_recent')]
+
+class StoreBetaAccess(models.Model):
+    """Accounts that may quote and run a workflow before it is listed; everyone in the account."""
+    workflow = models.ForeignKey(StoreWorkflow, on_delete=models.PROTECT, related_name='beta_accounts')
+    account = models.ForeignKey(BillingAccount, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['workflow', 'account'], name='store_beta_unique')]
+
+
+class StoreBetaAudit(models.Model):
+    workflow = models.ForeignKey(StoreWorkflow, on_delete=models.PROTECT)
+    account = models.ForeignKey(BillingAccount, on_delete=models.PROTECT, related_name='+')
+    action = models.CharField(max_length=6, choices=[('add', 'add'), ('remove', 'remove')])
+    operator = models.CharField(max_length=120)
+    reason = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StoreQuote(models.Model):
+    """A price fixed before a run; credits are only held when a run starts from it."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField(max_length=8, unique=True)
+    account = models.ForeignKey(BillingAccount, on_delete=models.PROTECT, related_name='+')
+    workflow = models.ForeignKey(StoreWorkflow, on_delete=models.PROTECT, related_name='+')
+    key = models.ForeignKey(StoreApiKey, null=True, on_delete=models.PROTECT, related_name='quotes')
+    source = models.CharField(max_length=6, choices=[('web', 'web'), ('agent', 'agent')])
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    category = models.CharField(max_length=20)
+    file_ids = models.JSONField(default=list)
+    units = models.PositiveSmallIntegerField()
+    unit_price = models.PositiveIntegerField()
+    price_placeholder = models.BooleanField(default=True)
+    trial_units = models.PositiveSmallIntegerField(default=0)
+    beta = models.BooleanField(default=False)
+    list_max = models.PositiveIntegerField()
+    max_credits = models.PositiveIntegerField()
+    needs_confirm = models.BooleanField(default=False)
+    decision = models.CharField(max_length=10, blank=True,
+                                choices=[('', ''), ('confirmed', 'confirmed'), ('rejected', 'rejected')])
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    decided_at = models.DateTimeField(null=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StoreRun(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    number = models.CharField(max_length=20, unique=True)
+    account = models.ForeignKey(BillingAccount, on_delete=models.PROTECT, related_name='+')
+    workflow = models.ForeignKey(StoreWorkflow, on_delete=models.PROTECT, related_name='+')
+    quote = models.OneToOneField(StoreQuote, on_delete=models.PROTECT, related_name='run')
+    key = models.ForeignKey(StoreApiKey, null=True, on_delete=models.PROTECT, related_name='runs')
+    source = models.CharField(max_length=6, choices=[('web', 'web'), ('agent', 'agent')])
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    membership = models.ForeignKey(Membership, null=True, on_delete=models.PROTECT, related_name='+')
+    idempotency_key = models.CharField(max_length=128, blank=True)
+    state = models.CharField(max_length=10, default='queued', choices=[
+        (value, value) for value in ('queued', 'running', 'delivered', 'failed', 'cancelled')])
+    cancel_requested = models.BooleanField(default=False)
+    category = models.CharField(max_length=20)
+    beta = models.BooleanField(default=False)
+    trial_units = models.PositiveSmallIntegerField(default=0)
+    unit_price = models.PositiveIntegerField()
+    units = models.PositiveSmallIntegerField()
+    reservation_id = models.CharField(max_length=40, blank=True)
+    reserved = models.PositiveIntegerField(default=0)
+    charged = models.PositiveIntegerField(default=0)
+    list_charge = models.PositiveIntegerField(default=0)
+    refunded = models.PositiveIntegerField(default=0)
+    billable_units = models.PositiveSmallIntegerField(default=0)
+    free_units = models.PositiveSmallIntegerField(default=0)
+    failure_code = models.CharField(max_length=40, blank=True)
+    settle_error = models.CharField(max_length=40, blank=True)
+    job_id = models.CharField(max_length=128, blank=True)
+    submit_attempts = models.PositiveSmallIntegerField(default=0)
+    submitted_at = models.DateTimeField(null=True)
+    engine = models.JSONField(default=dict)
+    next_sync_at = models.DateTimeField(null=True)
+    last_synced_at = models.DateTimeField(null=True)
+    retain_until = models.DateTimeField()
+    purged_at = models.DateTimeField(null=True)
+    finished_at = models.DateTimeField(null=True)
+    appeal_deadline = models.DateTimeField(null=True)
+    accepted_at = models.DateTimeField(null=True)
+    accepted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['account', '-created_at'], name='store_run_recent'),
+                   models.Index(fields=['state', 'next_sync_at'], name='store_run_sync')]
+        constraints = [models.UniqueConstraint(fields=['key', 'idempotency_key'],
+                                               condition=~models.Q(idempotency_key=''), name='store_run_idempotency')]
+
+
+class StoreFile(models.Model):
+    """An uploaded input or appeal image; the bytes are deleted at expires_at, the row stays."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey(BillingAccount, on_delete=models.PROTECT, related_name='+')
+    purpose = models.CharField(max_length=8, choices=[('input', 'input'), ('appeal', 'appeal')])
+    filename = models.CharField(max_length=120)
+    content_type = models.CharField(max_length=20)
+    size = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64)
+    storage_name = models.CharField(max_length=80, blank=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    key = models.ForeignKey(StoreApiKey, null=True, on_delete=models.PROTECT, related_name='+')
+    run = models.ForeignKey(StoreRun, null=True, on_delete=models.PROTECT, related_name='files')
+    expires_at = models.DateTimeField()
+    deleted_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['expires_at'], name='store_file_expiry')]
+
+
+class StoreRunUnit(models.Model):
+    """One result unit (an image for content review) and its report."""
+    run = models.ForeignKey(StoreRun, on_delete=models.PROTECT, related_name='unit_rows')
+    position = models.PositiveSmallIntegerField()
+    file = models.ForeignKey(StoreFile, null=True, on_delete=models.PROTECT, related_name='+')
+    filename = models.CharField(max_length=120)
+    state = models.CharField(max_length=10, default='queued', choices=[(value, value) for value in (
+        'queued', 'reviewing', 'reviewed', 'no_content', 'rejected', 'failed', 'cancelled')])
+    reason = models.CharField(max_length=80, blank=True)
+    billable = models.BooleanField(default=False)
+    free = models.BooleanField(default=False)
+    counts = models.JSONField(default=dict)
+    coverage = models.JSONField(default=dict)
+    items = models.JSONField(default=list)
+    observations = models.JSONField(default=list)
+    fetched = models.BooleanField(default=False)
+    annotation_state = models.CharField(max_length=10, blank=True)
+    annotation_name = models.CharField(max_length=80, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['run', 'position'], name='store_run_unit_unique')]
+
+
+class StoreTrialUse(models.Model):
+    """The first free trial; one per account and workflow, kept after the workflow is listed."""
+    account = models.ForeignKey(BillingAccount, on_delete=models.PROTECT, related_name='+')
+    workflow = models.ForeignKey(StoreWorkflow, on_delete=models.PROTECT, related_name='+')
+    run = models.OneToOneField(StoreRun, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['account', 'workflow'], name='store_trial_unique')]
+
+
+class StoreAppeal(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    number = models.CharField(max_length=16, unique=True)
+    run = models.OneToOneField(StoreRun, on_delete=models.PROTECT, related_name='appeal')
+    account = models.ForeignKey(BillingAccount, on_delete=models.PROTECT, related_name='+')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    key = models.ForeignKey(StoreApiKey, null=True, on_delete=models.PROTECT, related_name='+')
+    units = models.JSONField(default=list)
+    item = models.CharField(max_length=20)
+    reason = models.TextField(blank=True)
+    # Images attached when filing; later supplements are StoreAppealMaterial rows.
+    file_ids = models.JSONField(default=list)
+    state = models.CharField(max_length=8, default='open', choices=[('open', 'open'), ('decided', 'decided')])
+    decisions = models.JSONField(default=dict)
+    decision_reason = models.TextField(blank=True)
+    decided_by = models.CharField(max_length=120, blank=True)
+    decided_at = models.DateTimeField(null=True)
+    refund_credits = models.PositiveIntegerField(default=0)
+    refund_batch = models.CharField(max_length=40, blank=True)
+    notice_channel = models.CharField(max_length=8, blank=True)
+    notice_state = models.CharField(max_length=10, blank=True)
+    notice_failure = models.CharField(max_length=40, blank=True)
+    notice_attempts = models.PositiveSmallIntegerField(default=0)
+    notice_reference = models.CharField(max_length=128, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StoreAppealMaterial(models.Model):
+    appeal = models.ForeignKey(StoreAppeal, on_delete=models.PROTECT, related_name='materials')
+    note = models.TextField(blank=True)
+    file_ids = models.JSONField(default=list)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    key = models.ForeignKey(StoreApiKey, null=True, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)

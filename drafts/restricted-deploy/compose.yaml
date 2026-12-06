@@ -27,6 +27,7 @@ x-app: &app
     SAGE_DB_PORT: "5432"
     SAGE_TRUSTED_PROXY_IPS: ${SAGE_GATEWAY_IP:?Set the exact gateway address}
     SAGE_MEDIA_ROOT: /app/media
+    SAGE_STORE_FILE_ROOT: /app/store-files
     SAGE_AVATAR_LOCAL_FLOCK_VERIFIED: "0"
     SAGE_AUTH_EMAIL_ENABLED: "0"
     SAGE_AUTH_PHONE_ENABLED: "0"
@@ -78,7 +79,7 @@ services:
       - django_key
       - source: db_runtime_password
         target: db_password
-    volumes: [avatars:/app/media]
+    volumes: [avatars:/app/media, store_files:/app/store-files]
     networks:
       backend: {}
       frontend: {ipv4_address: "${SAGE_APP_IP:?Set the application address}"}
@@ -114,10 +115,13 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    tmpfs: ["/tmp:size=32m,uid=101,gid=101,mode=0700"]
+    # nginx buffers request bodies here before the app sees them: Store uploads are up to
+    # 21 MB (web) and 29 MB (MCP), so leave room for several at once. tmpfs counts toward
+    # mem_limit.
+    tmpfs: ["/tmp:size=128m,uid=101,gid=101,mode=0700"]
     pids_limit: 128
     cpus: 0.5
-    mem_limit: 128m
+    mem_limit: 256m
     logging: *logging
     # 8444: plain-TLS loopback operations (docker-audit, host-side checks, no real-IP header).
     # 8443: host nginx public edge (sagegogo.com 443) via 127.0.0.1:9444, carrying the real
@@ -157,6 +161,7 @@ networks:
 volumes:
   pgdata: {}
   avatars: {}
+  store_files: {}
 
 secrets:
   django_key: {file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/django_key"}

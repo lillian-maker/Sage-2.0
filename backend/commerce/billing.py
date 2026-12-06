@@ -1078,10 +1078,76 @@ def _business_task_credit_scope(account, task=None):
             'available':included+shared}
 
 
+def store_credit_batches(account, *, membership_id=None, shared_only=False, usable_after=None):
+    """Batches a Sage Store run may hold, in deduction order; callers hold the account lock.
+
+    Store-only rules: a business API key uses only company-shared Credits (no member,
+    no seat), and batches expiring before `usable_after` are skipped so a run that ends
+    after them can still settle or release. Other callers keep the existing order.
+    Returns (member, seat, start, end, [(batch, available)], cap_limited).
+    """
+    member,seat,start,end,shared_remaining = None,None,None,None,None
+    now = timezone.now()
+    cutoff = max(now, usable_after) if usable_after else now
+    if shared_only:
+        if account.kind != 'business' or membership_id is not None:
+            raise ValueError('FORBIDDEN')
+        batches = [(batch,value) for batch,value in _business_task_credit_scope(account)['batches']
+                   if batch.expires_at > cutoff]
+        return None,None,None,None,batches,False
+    if account.kind == 'business':
+        member,seat,start,end,shared_remaining = _business_credit_scope(account,membership_id)
+    elif membership_id is not None:
+        raise ValueError('FORBIDDEN')
+    query = CreditBatch.objects.filter(account=account, expires_at__gt=cutoff)
+    if member:
+        query = query.filter(Q(seat=seat)|Q(source='purchased',seat__isnull=True)|Q(
+            source='subscription',seat__isnull=True,subscription_period__subscription=seat.subscription,
+            subscription_period__snapshot__entitlements__resource_mode='shared_included'))
+    batches = list(query)
+    batches.sort(key=lambda batch: (batch.seat_id is None,batch.expires_at,batch.source != "subscription",str(batch.pk)))
+    available, cap_limited = [], False
+    for batch in batches:
+        value = _balances(batch)['available']
+        if member and batch.seat_id is None and shared_remaining is not None:
+            if value > shared_remaining:
+                cap_limited = True
+            value = min(value,shared_remaining)
+            shared_remaining -= value
+        available.append((batch,value))
+    return member,seat,start,end,available,cap_limited
+
+
 @transaction.atomic
-def reserve_credits(account, task_key, quantity, *, membership_id=None, _shared_task=None):
+def reserve_credits(account, task_key, quantity, *, membership_id=None, _shared_task=None,
+                    shared_only=False, usable_after=None):
     account = _lock_account(account)
     member,seat,start,end,shared_remaining = None,None,None,None,None
+    if shared_only or usable_after is not None:
+        if _shared_task is not None:
+            raise ValueError('FORBIDDEN')
+        _identifier(task_key)
+        amount = _quantity(quantity, positive=True)
+        member,seat,start,end,available,_ = store_credit_batches(
+            account,membership_id=membership_id,shared_only=shared_only,usable_after=usable_after)
+        existing = Reservation.objects.filter(account=account, task_key=task_key).first()
+        if existing:
+            if _quantity(existing.quantity) != amount or existing.membership_id != (member.pk if member else None):
+                raise ValueError("IDEMPOTENCY_CONFLICT")
+            return _reservation_dict(existing)
+        if sum(value for _, value in available) < amount:
+            raise ValueError("INSUFFICIENT_CREDITS")
+        reservation = Reservation.objects.create(account=account, task_key=task_key, quantity=_text(amount),
+            membership=member,shared_period_start=start,shared_period_end=end)
+        remaining = amount
+        for batch, value in available:
+            take = min(remaining, value)
+            if take:
+                CreditEntry.objects.create(batch=batch, reservation=reservation, kind="reserve", quantity=_text(take), event_key=f"reserve:{reservation.pk}")
+                remaining -= take
+            if remaining == 0:
+                break
+        return _reservation_dict(reservation)
     if _shared_task is not None:
         from .models import SharedTask
         if (account.kind != 'business' or not isinstance(_shared_task, SharedTask) or

@@ -26,6 +26,7 @@ const root=path.resolve(__dirname,'..');
    if(url.pathname==='/api/account/sessions')return json({items:[],next_offset:null});
    if(url.pathname==='/api/account/preferences')return json({product_updates:false});
    if(url.pathname==='/api/account/deletion-eligibility')return json({available:false,eligible:false,blockers:['EMAIL_VERIFICATION_REQUIRED'],policy_version:'',request:null});
+   if(url.pathname==='/api/store/runs')return json({items:[],counts:{review:0},offset:0,next_offset:null});
    if(url.pathname==='/api/auth/password-challenges'){assert.deepEqual(req.postDataJSON(),{identifier:'+8613800000000',method:'phone'});return json({challenge_id:'settings-phone',expires_in:300,resend_after:0},201);}
    if(url.pathname==='/api/auth/password-reset'){assert.deepEqual(req.postDataJSON(),{challenge_id:'settings-phone',code:'123456',password:'Copper!975'});authed=false;return json({status:'password_reset'});}
    throw Error('Unexpected API '+url.pathname);

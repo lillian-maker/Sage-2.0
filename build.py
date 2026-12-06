@@ -63,6 +63,8 @@ def page_metadata(html, name, english=False):
         'store-data-collect': ('外部数据采集：按来源和条件采集电商与社媒公开数据，交付带出处的结构化数据集。筹备中，可登记需求。', 'External data collection: public e-commerce and social data delivered as a sourced, structured dataset. In preparation; register your interest.'),
         'store-ad-diagnosis': ('广告诊断：读取 Meta、TikTok 广告报表，找出问题并给出调整建议。筹备中，可登记需求。', 'Ad diagnosis: reads Meta and TikTok ad reports, finds issues and suggests adjustments. In preparation; register your interest.'),
         'store-device': ('授权 AI 工具使用 Sage Store：核对设备码，选择账户并设置这把 Key 的范围和预算。', 'Authorize an AI tool to use Sage Store: check the device code, choose an account and set the key’s scope and budgets.'),
+        'store-run': ('在网页运行工业级内容审核：上传图片、确认报价、逐张审核并验收交付。', 'Run industrial-grade content review on the web: upload images, confirm the quote, review each image and accept the delivery.'),
+        'store-confirm': ('确认 AI 工具发起的一笔超出单次上限的 Sage Store 费用。', 'Confirm a Sage Store charge started by an AI tool that is over the key’s per-run limit.'),
         'store-viral-remake': ('爆款复刻：按参考视频结构复刻一条自己商品的投放视频，画面全部重做。筹备中，可登记需求。', 'Viral video remake: an ad video for your product that follows the reference structure with every frame remade. In preparation; register your interest.'),
     }
     description = descriptions[name][int(english)]

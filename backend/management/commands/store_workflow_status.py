@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from backend import store_catalog
 from backend.models import StoreWorkflow, StoreWorkflowAudit
 
 
@@ -30,6 +31,8 @@ class Command(BaseCommand):
             self.stdout.write(json.dumps({'workflow': workflow.slug, 'status': workflow.status,
                                           'changed': False}))
             return
+        if options['status'] == 'listed' and store_catalog.PRICES.get(workflow.slug, (None, True))[1]:
+            raise CommandError('PRICE_PLACEHOLDER: set the real price before listing this workflow')
         if not options['confirm']:
             self.stdout.write(json.dumps({'workflow': workflow.slug, 'from_status': workflow.status,
                                           'to_status': options['status'], 'changed': False,

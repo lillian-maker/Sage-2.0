@@ -71,6 +71,16 @@
    .then(async response=>{if(!response.ok)throw Error('STORE_UNAVAILABLE');return response.json();})
    .then(data=>{
     const item=Array.isArray(data.items)?data.items.find(entry=>entry.slug===slug):null;
+    const runBox=document.querySelector('[data-store-run]');
+    if(item&&item.runnable&&runBox){
+     box.hidden=true;document.querySelector('[data-store-prep]')?.setAttribute('hidden','');
+     const chip=document.querySelector('.store-title .store-chip');if(chip){chip.className='store-chip is-ok';chip.textContent=t('已上架','Listed');}
+     const trial=item.trial_available!==false;
+     if(banner)banner.innerHTML='<img src="icons/info-circle.svg" alt=""><span>'+(trial?t('可免费试用一次（5 张图），之后每次按报价计费；交付合格才扣 credits，结论有误可在 3 天内申诉。','Try it free once (5 images); after that each run is quoted first. Credits are charged only for qualified results, and you can appeal within 3 days.'):t('每次运行前先报价；交付合格才扣 credits，结论有误可在 3 天内申诉。','Every run is quoted first. Credits are charged only for qualified results, and you can appeal within 3 days.'))+'</span>';
+     const trialRow=runBox.querySelector('[data-store-trial]');if(trialRow)trialRow.hidden=!trial;
+     const go=runBox.querySelector('[data-store-run-link]');if(go)go.textContent=data.authenticated?t('开始审核','Start a review'):t('登录后试用','Sign in to try');
+     runBox.hidden=false;return;
+    }
     if(!item||item.status!=='preparing'){box.hidden=true;return;}
     if(item.signup){renderDone(Boolean(item.signup.notify));return;}
     const loginHint=box.querySelector('[data-store-login-hint]');if(data.authenticated&&loginHint)loginHint.hidden=true;

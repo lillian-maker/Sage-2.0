@@ -203,7 +203,7 @@ class KeyConsoleTests(StoreKeyBase):
     def test_call_log_and_csv_export(self):
         key = self.new_key()
         self.call(key['key'], 'sage_search')
-        self.call(key['key'], 'sage_run', {'quote_id': 'q', 'idempotency_key': 'i'})
+        self.call(key['key'], 'sage_run', {'quote_id': 'q', 'idempotency_key': 'idem-key-1'})
         data = self.client.get(f"/api/store/keys/{key['item']['id']}/calls").json()
         self.assertEqual([(row['tool'], row['outcome']) for row in data['items']],
                          [('sage_run', 'QUOTE_EXPIRED'), ('sage_search', 'ok')])
@@ -406,9 +406,10 @@ class RemoteMcpTests(StoreKeyBase):
         balance = self.call(self.key, 'sage_balance')['structuredContent']
         self.assertEqual((balance['credits_available'], balance['credits_scope'], balance['per_run_cap']),
                          ('0', 'account', 100))
-        self.assertEqual(balance['key_budget'], {'monthly_budget': 500, 'month_used': '0', 'remaining': '500'})
+        self.assertEqual(balance['key_budget'], {'monthly_budget': 500, 'month_used': '0', 'reserved': '0',
+                                                 'remaining': '500'})
 
-    def test_quote_run_and_run_tools_until_runs_open(self):
+    def test_quote_gates_and_unknown_runs(self):
         result = self.call(self.key, 'sage_quote', {'workflow': 'storyboard', 'inputs': {}})
         self.assertTrue(result['isError'])
         self.assertEqual(result['structuredContent']['error']['code'], 'WORKFLOW_NOT_READY')
@@ -423,10 +424,10 @@ class RemoteMcpTests(StoreKeyBase):
         self.assertIn('#api-keys', result['structuredContent']['error']['enable_url'])
         codes = {name: self.call(self.key, name, args)['structuredContent']['error']['code'] for name, args in (
             ('sage_upload', {'filename': 'a.png', 'content_base64': ''}),
-            ('sage_run', {'quote_id': 'q', 'idempotency_key': 'k'}),
+            ('sage_run', {'quote_id': 'q', 'idempotency_key': 'idem-key-1'}),
             ('sage_provide_input', {'run_id': 'r', 'answers': {}}), ('sage_get_run', {'run_id': 'r'}),
             ('sage_accept', {'run_id': 'r'}), ('sage_appeal', {'run_id': 'r', 'reason': 'x'}))}
-        self.assertEqual(codes, {'sage_upload': 'WORKFLOW_NOT_READY', 'sage_run': 'QUOTE_EXPIRED',
+        self.assertEqual(codes, {'sage_upload': 'INPUT_INVALID', 'sage_run': 'QUOTE_EXPIRED',
                                  'sage_provide_input': 'RUN_NOT_FOUND', 'sage_get_run': 'RUN_NOT_FOUND',
                                  'sage_accept': 'RUN_NOT_FOUND', 'sage_appeal': 'RUN_NOT_FOUND'})
         for args in ({'workflow': 1, 'inputs': {}}, {'workflow': 'x'}, {'workflow': 'x', 'inputs': {}, 'extra': 1}):

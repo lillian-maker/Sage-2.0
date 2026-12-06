@@ -10,18 +10,19 @@ DETAILS = {
                     'Reviews product and scene images against design specs and compliance rules: measures safety distances between objects and gives a pass or fail for each legal, wording, platform and design rule.'),
         'unit': ('每张图一份审核报告', 'One review report per image'),
         'price': ('10 credits / 图（占位价）', '10 credits / image (placeholder price)'),
-        'inputs': (('一组图片，最多 20 张；png、jpg、webp，单张小于 20 MB', '品类（首批：吸奶器、婴幼儿用品）',
-                    '审核规范：平台通用规范，或随单上传自己的规范'),
+        'inputs': (('一组图片，最多 20 张；png、jpg、webp，单张小于 20 MB',
+                    '品类：吸奶器、婴幼儿、家纺、家居、喂养、服纺、护肤、孕产、快消（选一个）',
+                    '审核规范：平台通用规范；暂不支持上传自己的规范'),
                    ('A set of images, up to 20; png, jpg or webp, each under 20 MB',
-                    'Category (first release: breast pumps, baby products)',
-                    "Review standard: the platform's general standard, or your own uploaded with the order")),
-        'deliverable': ('每张图一份审核报告：逐项结论（符合 / 不符合 / 无法判断）、类别、依据说明、图上标注位置；一批图另附一份汇总表。',
-                        'One review report per image: a result for each rule (Pass / Fail / Undetermined), category, basis and on-image marks; each batch also gets a summary sheet.'),
-        'counts_as': ('一张图的审核报告', 'The review report for one image'),
-        'not_charged': ('图片无法读取、格式不支持或超过 20 MB；这张图所有规则都“无法判断”',
-                        "The image can't be read, its format isn't supported or it's over 20 MB; or every rule on it is \"Undetermined\""),
-        'enterprise_knowledge': ('按你提供的规范执行并标注出处；规范本身写错不退 credits',
-                                 'We follow the standard you provide and cite it; errors in the standard itself are not refunded'),
+                    'Category (pick one): breast pumps, baby products, home textiles, home goods, feeding, apparel, skincare, maternity, FMCG',
+                    "Review standard: the platform's general standard; uploading your own standard isn't supported yet")),
+        'deliverable': ('每张图一份审核报告：只列“不符合”和“无法判断”的条目，写明类别、依据说明和问题位置（文字问题引用原文，画面问题在图上标出）；没有条目的类别写“未发现问题”，报告底部写本次覆盖范围；一批图另附一份汇总表（CSV）。',
+                        'One review report per image listing only "Fail" and "Undetermined" items, each with its category, basis and where the problem is (text problems quote the text; image problems are marked on the image). Categories with no items say "No issues found", and the report ends with what this review covered. Each batch also gets a summary sheet (CSV).'),
+        'counts_as': ('一张审核完成的图的报告', 'The report for one fully reviewed image'),
+        'not_charged': ('图片无法读取、格式不支持或超过 20 MB；图里没有可审核的内容；审核出错或被取消；这张图一条规则都没能审。这些图标“不合格 · 未计费”',
+                        "The image can't be read, its format isn't supported or it's over 20 MB; it has no reviewable content; the review errored or was cancelled; or no rule could be checked on it. These images are marked \"Not qualified · not charged\""),
+        'enterprise_knowledge': ('暂不支持上传自己的规范，按平台通用规范审核',
+                                 "Uploading your own standard isn't supported yet; images are reviewed against the platform's general standard"),
         'not_done': ('不修改图片；本期不识别材质；合规结论只依据平台规则库，不构成法律意见。',
                      "It doesn't edit images and doesn't recognize materials yet. Compliance results rely only on the platform rule base and are not legal advice."),
     },
@@ -98,6 +99,11 @@ DETAILS = {
         'not_done': ('不搬运、不剪辑原视频素材。', "It doesn't copy or cut footage from the original video."),
     },
 }
+
+
+# (credits per result unit, still a placeholder). A placeholder price blocks listing.
+PRICES = {'content-review': (10, True), 'storyboard': (300, True), 'data-collect': (1, True),
+          'ad-diagnosis': (200, True), 'viral-remake': (300, True)}
 
 
 def describe(slug, lang):

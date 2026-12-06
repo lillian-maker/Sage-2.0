@@ -22,7 +22,7 @@ def billing_policy():
                     'business_shared_sources': ['subscription', 'purchased'],
                     'enterprise_included_grant': 'monthly_shared_by_purchased_seats',
                     'business_uses_personal_credits': False,
-                    'member_shared_limits': False},
+                    'member_shared_limits': True},
         'renewal': {'automatic_retry': False, 'manual_payment_window_days': 3,
                     'grace_entitlements': False},
         'auto_topup': {'audience': 'business', 'default_enabled': False,

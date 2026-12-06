@@ -13,7 +13,7 @@ RUN python build.py --release && SAGE_ENV=test /opt/venv/bin/python manage.py co
 FROM python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258 AS app
 ENV PATH=/opt/venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-RUN groupadd --gid 10001 sage && useradd --uid 10001 --gid sage --no-create-home sage && mkdir /app/media && chown sage:sage /app/media && chmod 700 /app/media
+RUN groupadd --gid 10001 sage && useradd --uid 10001 --gid sage --no-create-home sage && mkdir /app/media /app/store-files && chown sage:sage /app/media /app/store-files && chmod 700 /app/media /app/store-files
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /app/backend /app/backend
 COPY --from=build /app/manage.py /app/manage.py
