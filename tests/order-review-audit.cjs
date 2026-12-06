@@ -101,7 +101,7 @@ const annualAssessment = () => ({order_id:orderId,account_id:accountId,can_submi
         await page.goto(`${base}/pages/billing${language}.html`);
         await page.locator('[data-order]').first().waitFor();
         assert.equal(await page.locator('#account-section-title').innerText(),language?'My bills':'我的账单');
-        assert.equal(await page.locator('.billing-center-sidebar>nav a').count(),5);assert.equal(await page.locator('.billing-center-sidebar>nav a[href$="#organization"]').count(),1);assert.equal(await page.locator('.billing-center-sidebar>nav a[href$="#security"]').count(),1);
+        assert.equal(await page.locator('.billing-center-sidebar>nav a').count(),8);for(const hash of ['#api-keys','#runs','#review'])assert.equal(await page.locator(`.billing-center-sidebar>nav a[href$="profile${language}.html${hash}"]`).count(),1);assert.equal(await page.locator('.billing-center-sidebar>nav a[href$="#organization"]').count(),1);assert.equal(await page.locator('.billing-center-sidebar>nav a[href$="#security"]').count(),1);
         assert.equal(await page.locator('.billing-orders-table th').count(),6);
         for(const selector of ['#billing-account-select','[data-order-product]','[data-order-kind]']){
           const style=await page.locator(selector).evaluate(node=>{const css=getComputedStyle(node);return {minHeight:css.minHeight,radius:css.borderRadius,border:css.borderTopColor,padding:css.paddingTop,color:css.color};});

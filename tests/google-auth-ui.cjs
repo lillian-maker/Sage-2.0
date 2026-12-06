@@ -33,6 +33,8 @@ const root=path.resolve(__dirname,'..'),source=name=>fs.readFileSync(path.join(r
   }
   if(/\/auth(?:-en)?\.html$/.test(url.pathname))return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'dist/pages',path.basename(url.pathname)))});
   if(/\/profile(?:-en)?\.html$/.test(url.pathname))return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'dist/pages',path.basename(url.pathname)))});
+  // auth-oidc.js reads the session on its own; with this fixture's per-read CSRF rotation that second read would invalidate auth.js's token.
+  if(url.pathname.endsWith('/auth-oidc.js'))return route.fulfill({contentType:'text/javascript',body:''});
   if(/\.(js|css)$/.test(url.pathname)){const name=path.basename(url.pathname);return route.fulfill({contentType:name.endsWith('.js')?'text/javascript':'text/css',body:source(name)});}
   if(url.pathname.endsWith('google-color.png'))return route.fulfill({contentType:'image/png',body:source('icons/google-color.png')});
   if(url.pathname.includes('/icons/')&&url.pathname.endsWith('.svg'))return route.fulfill({contentType:'image/svg+xml',body:source('icons/'+path.basename(url.pathname))});

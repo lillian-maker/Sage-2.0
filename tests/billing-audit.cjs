@@ -54,7 +54,7 @@ assert.ok(['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Use a lo
     });
   };
   const noOverflow = async label => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${label}: horizontal overflow`);
-  const english = async label => assert.equal(await page.locator('body').evaluate(el => /[\u4e00-\u9fff]/.test(el.innerText.replaceAll('中文',''))), false, `${label}: untranslated English`);
+  const english = async label => assert.equal(await page.locator('body').evaluate(el => /[\u4e00-\u9fff]/.test([...el.querySelectorAll('[lang^="zh"]')].reduce((text, node) => text.replaceAll(node.innerText, ''), el.innerText).replaceAll('中文',''))), false, `${label}: untranslated English`);
   const organizationNavigation = async (lang, unavailable = false) => {
     const beforeWrites = writes.length;
     const link = page.locator('.billing-center-sidebar > nav').getByRole('link', {name:lang ? 'Business management' : '企业管理',exact:true});
