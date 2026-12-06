@@ -6,6 +6,8 @@
 !src/**
 !assets/
 !assets/**
+!install/
+!install/**
 !backend/
 !backend/**
 !drafts/

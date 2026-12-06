@@ -62,6 +62,7 @@ def page_metadata(html, name, english=False):
         'store-storyboard': ('商品分镜：只给商品资料和卖点，交付故事板、参考画面、产品六视图和 15 秒视频。筹备中，可登记需求。', 'Product storyboard: from product details and selling points to a storyboard, reference frames, six views and a 15s video. In preparation; register your interest.'),
         'store-data-collect': ('外部数据采集：按来源和条件采集电商与社媒公开数据，交付带出处的结构化数据集。筹备中，可登记需求。', 'External data collection: public e-commerce and social data delivered as a sourced, structured dataset. In preparation; register your interest.'),
         'store-ad-diagnosis': ('广告诊断：读取 Meta、TikTok 广告报表，找出问题并给出调整建议。筹备中，可登记需求。', 'Ad diagnosis: reads Meta and TikTok ad reports, finds issues and suggests adjustments. In preparation; register your interest.'),
+        'store-device': ('授权 AI 工具使用 Sage Store：核对设备码，选择账户并设置这把 Key 的范围和预算。', 'Authorize an AI tool to use Sage Store: check the device code, choose an account and set the key’s scope and budgets.'),
         'store-viral-remake': ('爆款复刻：按参考视频结构复刻一条自己商品的投放视频，画面全部重做。筹备中，可登记需求。', 'Viral video remake: an ad video for your product that follows the reference structure with every frame remade. In preparation; register your interest.'),
     }
     description = descriptions[name][int(english)]
@@ -227,6 +228,7 @@ def build():
         for entry in ('robots.txt', 'sitemap.xml'):
             shutil.copy2(ROOT / entry, output / entry)
         shutil.copytree(ROOT / 'assets/brand', output / 'assets/brand', dirs_exist_ok=True)
+        shutil.copytree(ROOT / 'install', output / 'install', dirs_exist_ok=True)
     print(f"Built {destination.name} ({destination.stat().st_size:,} bytes)")
 
 if __name__ == "__main__":

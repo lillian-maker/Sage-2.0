@@ -609,3 +609,70 @@ class StoreLaunchNotice(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['signup'], name='store_launch_notice_unique')]
+
+
+class StoreApiKey(models.Model):
+    """One key per external AI tool; only the SHA-256 of the full key is stored."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey(BillingAccount, on_delete=models.PROTECT, related_name='store_api_keys')
+    name = models.CharField(max_length=60)
+    display_prefix = models.CharField(max_length=24)
+    last4 = models.CharField(max_length=4)
+    key_hash = models.CharField(max_length=64, unique=True)
+    workflows = models.JSONField(default=list)
+    monthly_budget = models.PositiveIntegerField()
+    per_run_cap = models.PositiveIntegerField()
+    validity_days = models.PositiveSmallIntegerField()
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True)
+    # Set on the old key when it is rotated or replaced; it keeps working until then.
+    rotation_ends_at = models.DateTimeField(null=True)
+    replaced_by = models.ForeignKey('self', null=True, on_delete=models.PROTECT, related_name='+')
+    source = models.CharField(max_length=8, choices=[('manual', 'manual'), ('device', 'device')])
+    client_name = models.CharField(max_length=60, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    last_used_at = models.DateTimeField(null=True)
+    rate_window_at = models.DateTimeField(null=True)
+    rate_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StoreAccountBudget(models.Model):
+    account = models.OneToOneField(BillingAccount, primary_key=True, on_delete=models.PROTECT,
+                                   related_name='store_budget')
+    monthly_budget = models.PositiveIntegerField(null=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class StoreDeviceAuth(models.Model):
+    """Device-code grant. Approval fixes the key's visible prefix and last 4 characters; the
+    rest is generated when the tool collects it, so the full key is never stored."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    device_code_hash = models.CharField(max_length=64, unique=True)
+    user_code = models.CharField(max_length=8, unique=True)
+    client_name = models.CharField(max_length=60)
+    state = models.CharField(max_length=10, default='pending', choices=[
+        (value, value) for value in ('pending', 'approved', 'denied', 'consumed', 'unclaimed')])
+    expires_at = models.DateTimeField()
+    interval = models.PositiveSmallIntegerField(default=5)
+    last_polled_at = models.DateTimeField(null=True)
+    account = models.ForeignKey(BillingAccount, null=True, on_delete=models.PROTECT, related_name='+')
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT,
+                                    related_name='+')
+    api_key = models.ForeignKey(StoreApiKey, null=True, on_delete=models.PROTECT, related_name='+')
+    replaced_key = models.ForeignKey(StoreApiKey, null=True, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StoreKeyCall(models.Model):
+    key = models.ForeignKey(StoreApiKey, on_delete=models.PROTECT, related_name='calls')
+    tool = models.CharField(max_length=40)
+    run_id = models.CharField(max_length=40, blank=True)
+    ip = models.CharField(max_length=45, blank=True)
+    outcome = models.CharField(max_length=40)
+    credits = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['key', '-created_at'], name='store_key_call_recent')]

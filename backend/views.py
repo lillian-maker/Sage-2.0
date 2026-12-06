@@ -530,6 +530,9 @@ def _api_request(request, path):
         'billing/purchase-quotes': ('POST',),
         'billing/purchase-catalog': ('GET',),
         'store/workflows': ('GET',), 'store/signups': ('POST',),
+        'store/keys': ('GET', 'POST'), 'store/budget': ('POST',),
+        'store/device': ('GET',), 'store/device/account': ('GET',),
+        'store/device/confirm': ('POST',), 'store/device/deny': ('POST',),
     }
     methods = routes.get(path)
     if path.startswith('billing/orders/'):
@@ -546,6 +549,9 @@ def _api_request(request, path):
         methods = ('GET',)
     if re.fullmatch(r'billing/orders/[^/]+/refunds', path):
         methods = ('POST',)
+    store_key = re.fullmatch(r'store/keys/([^/]+)/(update|rotate|revoke|calls)', path)
+    if store_key:
+        methods = ('GET',) if store_key.group(2) == 'calls' else ('POST',)
     if methods and request.method not in methods:
         result = error(request, 'METHOD_NOT_ALLOWED', 405)
         result['Allow'] = ', '.join(methods)
@@ -620,6 +626,16 @@ def _api_request(request, path):
             return store.signup(request)
         if not request.user.is_authenticated:
             return error(request, 'AUTH_REQUIRED', 401, '请先登录。')
+        if path.startswith('store/') and (path in routes or store_key):
+            from . import store_keys
+            if store_key:
+                return getattr(store_keys, store_key.group(2))(request, store_key.group(1))
+            return {('store/keys', 'GET'): store_keys.console, ('store/keys', 'POST'): store_keys.create,
+                    ('store/budget', 'POST'): store_keys.set_budget,
+                    ('store/device', 'GET'): store_keys.device_lookup,
+                    ('store/device/account', 'GET'): store_keys.device_account,
+                    ('store/device/confirm', 'POST'): store_keys.device_confirm,
+                    ('store/device/deny', 'POST'): store_keys.device_deny}[(path, request.method)](request)
         if path in ('account/business-invitations', 'account/business-invitations/accept'):
             from .commerce import subscriptions
             if request.method == 'GET':

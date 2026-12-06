@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib import admin
-from . import desktop_auth, desktop_billing, payments, views
+from . import desktop_auth, desktop_billing, payments, store_keys, store_mcp, views
 
 urlpatterns = [path('sales/', admin.site.urls), path('health/live', views.health),
                path('health/ready', views.health, {'readiness': True}),
@@ -13,5 +13,7 @@ urlpatterns = [path('sales/', admin.site.urls), path('health/live', views.health
                path('api/billing/quotes', views.preview_quote),
                path('api/payments/webhooks/alipay', payments.alipay_sandbox_webhook),
                path('api/payments/webhooks/wechat', payments.wechat_native_webhook),
+               path('mcp/v1', store_mcp.mcp),
+               path('oauth/device', store_keys.device_start), path('oauth/token', store_keys.token),
                path('api/<path:path>', views.api),
                path('', views.public_file), path('<path:path>', views.public_file)]

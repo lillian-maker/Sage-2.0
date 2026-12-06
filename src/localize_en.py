@@ -1470,6 +1470,11 @@ Sage Store 与 Sage 共用 credits	Sage Store and Sage share credits
 只读建议	Read-only advice
 调整清单只读，不直接改你的出价和预算	The adjustment list is read-only; it doesn't change your bids or budgets
 不直接改出价和预算。	It doesn't change bids or budgets directly.
+设备码授权 · Sage Store	Device authorization · Sage Store
+授权 AI 工具使用 Sage Store	Authorize an AI tool to use Sage Store
+链接已带上码，只需核对。	The link already filled in the code; just check it.
+正在读取授权信息…	Loading authorization…
+请启用 JavaScript 后完成授权。	Enable JavaScript to finish authorizing.
 """
 
 def translate_store(text):
@@ -1593,13 +1598,13 @@ def build_localized_pages(root):
     titles = {'team':'AI 团队','enterprise':'企业服务','pricing':'价格','docs':'文档','download':'下载 Sage','product':'产品方案','privacy':'隐私政策','terms':'服务条款'}
     scripts = {'team':['catalog-data','team-page'], 'enterprise':['info-pages'], 'pricing':['info-pages'], 'product':['catalog-data','catalog']}
     for path in source.glob('*.js'):
-        if path.stem in {'billing', 'auth', 'profile', 'notifications', 'docs-page', 'docs-articles-en', 'store'}:
+        if path.stem in {'billing', 'auth', 'profile', 'notifications', 'docs-page', 'docs-articles-en', 'store', 'store-device'}:
             continue  # Account, billing and store use explicit bilingual copy, not substring translation.
         if path.stem == 'catalog':
             continue  # Unreleased product-design route; not linked from English navigation.
         code = english_links(translate(path.read_text(encoding='utf-8')))
         (destination / (path.stem + '-en.js')).write_text(code, encoding='utf-8')
-    store_pages = {'store', 'store-content-review', 'store-storyboard', 'store-data-collect', 'store-ad-diagnosis', 'store-viral-remake'}
+    store_pages = {'store', 'store-content-review', 'store-storyboard', 'store-data-collect', 'store-ad-diagnosis', 'store-viral-remake', 'store-device'}
     for path in source.glob('*.html'):
         html = path.read_text(encoding='utf-8')
         if path.stem in store_pages:

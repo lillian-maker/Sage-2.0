@@ -6,6 +6,7 @@ RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir --only-
 COPY build.py manage.py /app/
 COPY src /app/src
 COPY assets /app/assets
+COPY install /app/install
 COPY backend /app/backend
 RUN python build.py --release && SAGE_ENV=test /opt/venv/bin/python manage.py collectstatic --noinput
 
