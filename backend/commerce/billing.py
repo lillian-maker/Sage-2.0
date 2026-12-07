@@ -93,10 +93,14 @@ def _authorize_purchase(account, user):
 def _credits_purchase_gate(account, now):
     if not getattr(settings, 'BILLING_CREDITS_PURCHASE_ENABLED', False):
         raise ValueError('CONFIG_INCOMPLETE')
+    if account.kind == 'personal':
+        # Personal pack credits are spendable without any subscription.
+        return
     from .subscriptions import active_subscription_periods
     if not active_subscription_periods(account, now).exists():
-        # Retained purchased balances do not authorize a new purchase. An active
-        # paid term remains eligible when automatic renewal was never enabled.
+        # Business credits are only spendable through a current paid seat, so
+        # retained balances do not authorize a new purchase. An active paid term
+        # remains eligible when automatic renewal was never enabled.
         raise ValueError('CREDITS_SUBSCRIPTION_REQUIRED')
 
 

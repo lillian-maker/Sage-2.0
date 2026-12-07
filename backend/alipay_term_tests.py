@@ -196,13 +196,12 @@ class AlipayFixedTermTests(TransactionTestCase):
             self.assertEqual(self.api(f'billing/orders/{order.pk}/pay', {}).status_code, 503)
         self.assertFalse(PaymentAttempt.objects.exists())
 
-    def test_credits_pack_requires_active_term(self):
+    def test_credits_pack_is_open_without_active_term(self):
         item = self.catalog()[('pack', '')]
-        self.assertFalse(item['quote_available'])
-        self.assertEqual(item['unavailable_reason'], 'CREDITS_SUBSCRIPTION_REQUIRED')
+        self.assertTrue(item['quote_available'], item)
         quote = self.api('billing/purchase-quotes', {'product_id': str(self.pack.pk), 'seat_quantity': 1,
             'channel': 'alipay', 'buyer_region': 'CN'})
-        self.assertNotEqual(quote.status_code, 201)
+        self.assertEqual(quote.status_code, 201, quote.content)
         self.assertFalse(Order.objects.exists())
 
     def test_period_and_pack_end_at_the_midnight_after_the_month_boundary(self):

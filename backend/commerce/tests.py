@@ -578,6 +578,17 @@ class PublicPurchaseEligibilityTests(TransactionTestCase):
             starts_at=starts,ends_at=ends,snapshot=order['snapshot'])
         return subscription
 
+    def as_business(self):
+        self.account.kind='business'; self.account.personal_owner=None
+        self.account.save(update_fields=['kind','personal_owner'])
+        Membership.objects.create(account=self.account,user=self.user,role='owner')
+        self.product = ProductVersion.objects.create(code='teams',version=1,kind='subscription',
+            audience='business',billing_cycle='monthly',minimum_seats=2,unit_amount_minor=19900,credits_quantity='10',
+            entitlements={'resource_mode':'seat_included','benefits':{'zh':['测试权益'],'en':['Test benefit']}},
+            entitlement_version='fixture-1',credit_rule_version='fixture-1',terms_version='fixture-1',
+            state='published',effective_at=self.now-timedelta(days=1))
+        return fixture_product('business')
+
     def test_existing_paid_period_blocks_public_new_purchase_but_not_internal_quote(self):
         from .billing import purchase_catalog, purchase_quote_detail
         quote = self.quote()
@@ -617,9 +628,20 @@ class PublicPurchaseEligibilityTests(TransactionTestCase):
         Order.objects.filter(pk=order['id']).update(status='closed')
         self.assertIn('id',self.quote())
 
-    def test_public_credits_require_current_paid_period_not_auto_renew_or_future_period(self):
-        from .billing import purchase_catalog
+    def test_free_personal_account_can_buy_credits_without_subscription(self):
+        from .billing import purchase_catalog, purchase_quote_detail
         pack = fixture_product()
+        item = next(item for item in purchase_catalog(self.account)['items'] if item['kind']=='credits')
+        self.assertTrue(item['quote_available'])
+        quote = self.quote(pack)
+        self.assertTrue(purchase_quote_detail(self.account,quote['id'])['can_order'])
+        self.subscribed(active=False)
+        self.assertTrue(purchase_quote_detail(self.account,self.quote(pack)['id'])['can_order'])
+        self.assertIn('id',self.order(quote,'free-pack'))
+
+    def test_business_credits_require_current_paid_period_not_auto_renew_or_future_period(self):
+        from .billing import purchase_catalog
+        pack = self.as_business()
         with self.assertRaisesRegex(ValueError,'CREDITS_SUBSCRIPTION_REQUIRED'):
             self.quote(pack)
         blocked = next(item for item in purchase_catalog(self.account)['items'] if item['kind']=='credits')
@@ -641,10 +663,10 @@ class PublicPurchaseEligibilityTests(TransactionTestCase):
         with self.assertRaisesRegex(ValueError,'CREDITS_SUBSCRIPTION_REQUIRED'):
             self.quote(pack)
 
-    def test_expired_credits_quote_explains_renewal_and_resumes_after_paid_term_returns(self):
+    def test_expired_business_credits_quote_explains_renewal_and_resumes_after_paid_term_returns(self):
         from .billing import purchase_catalog, purchase_quote_detail
         from .models import SubscriptionPeriod
-        pack = fixture_product()
+        pack = self.as_business()
         self.subscribed()
         quote = self.quote(pack)
         SubscriptionPeriod.objects.update(ends_at=self.now-timedelta(seconds=1))
@@ -674,10 +696,10 @@ class PublicPurchaseEligibilityTests(TransactionTestCase):
         from .models import PaymentAttempt
         self.assertEqual(PaymentAttempt.objects.get(pk=attempt['id']).state,'created')
 
-    def test_expiry_rechecked_before_preparing_and_claiming_unpaid_credit_order(self):
+    def test_business_expiry_rechecked_before_preparing_and_claiming_unpaid_credit_order(self):
         from .billing import prepare_payment_attempt, claim_payment_dispatch
         from .models import SubscriptionPeriod, PaymentAttempt
-        pack = fixture_product()
+        pack = self.as_business()
         self.subscribed()
         prepared_order = self.order(self.quote(pack),'before-expiry')
         with patch('backend.commerce.billing.open_checkout_order', return_value=None):
@@ -723,10 +745,10 @@ class PublicPurchaseEligibilityTests(TransactionTestCase):
         self.assertEqual(credits_summary(self.account)['consumed'],'1')
         self.assertEqual(CreditBatch.objects.get().source,'purchased')
 
-    def test_service_cutoffs_and_confirmed_signing_failure_share_purchase_eligibility(self):
+    def test_business_service_cutoffs_and_confirmed_signing_failure_share_purchase_eligibility(self):
         from .billing import purchase_catalog
         from .models import Subscription
-        pack = fixture_product()
+        pack = self.as_business()
         subscription = self.subscribed()
         Subscription.objects.filter(pk=subscription.pk).update(mandate={
             'renewal_setup_failure':{'status':'confirmed_failed','evidence_hash':'f'*64}},cancellation_state='none')
@@ -745,15 +767,7 @@ class PublicPurchaseEligibilityTests(TransactionTestCase):
     def test_business_purchase_uses_same_paid_service_rule_without_member_limits(self):
         from .billing import purchase_catalog, purchase_quote_detail, prepare_payment_attempt, claim_payment_dispatch
         from .models import SubscriptionPeriod
-        self.account.kind='business'; self.account.personal_owner=None
-        self.account.save(update_fields=['kind','personal_owner'])
-        Membership.objects.create(account=self.account,user=self.user,role='owner')
-        self.product = ProductVersion.objects.create(code='teams',version=1,kind='subscription',
-            audience='business',billing_cycle='monthly',minimum_seats=2,unit_amount_minor=19900,credits_quantity='10',
-            entitlements={'resource_mode':'seat_included','benefits':{'zh':['测试权益'],'en':['Test benefit']}},
-            entitlement_version='fixture-1',credit_rule_version='fixture-1',terms_version='fixture-1',
-            state='published',effective_at=self.now-timedelta(days=1))
-        pack = fixture_product('business')
+        pack = self.as_business()
         with self.assertRaisesRegex(ValueError,'CREDITS_SUBSCRIPTION_REQUIRED'):
             self.quote(pack)
         self.subscribed()

@@ -771,7 +771,7 @@ class AccountTests(TestCase):
                 self.assertEqual(detail['unavailable_reason'], 'TERMS_MISMATCH')
         self.assertFalse(Order.objects.exists())
 
-    def test_public_credits_purchase_requires_an_effective_paid_subscription(self):
+    def test_public_credits_purchase_is_open_to_free_personal_accounts(self):
         from backend.commerce.tests import fixture_product, FIXTURE_CHANNELS
         from backend.commerce.models import Order, Quote
         self.sign_in()
@@ -784,13 +784,15 @@ class AccountTests(TestCase):
                 with override_settings(BILLING_CREDITS_PURCHASE_ENABLED=enabled):
                     item = self.client.get('/api/billing/purchase-catalog').json()['items'][0]
                     self.assertEqual(item['id'], str(product.pk))
-                    self.assertFalse(item['quote_available'])
-                    reason = 'CREDITS_SUBSCRIPTION_REQUIRED' if enabled else 'CONFIG_INCOMPLETE'
-                    self.assertEqual(item['unavailable_reason'], reason)
+                    self.assertEqual(item['quote_available'], enabled)
                     response = self.post('/api/billing/purchase-quotes', body)
-                    self.assertEqual(response.status_code, 422 if enabled else 503, response.content)
-                    self.assertEqual(response.json()['error']['code'], reason)
-        self.assertFalse(Quote.objects.exists())
+                    if enabled:
+                        self.assertEqual(response.status_code, 201, response.content)
+                    else:
+                        self.assertEqual(item['unavailable_reason'], 'CONFIG_INCOMPLETE')
+                        self.assertEqual(response.status_code, 503, response.content)
+                        self.assertEqual(response.json()['error']['code'], 'CONFIG_INCOMPLETE')
+        self.assertEqual(Quote.objects.count(), 1)
         self.assertFalse(Order.objects.exists())
 
     def test_challenge_is_browser_bound_one_use_and_stores_no_plain_code(self):
