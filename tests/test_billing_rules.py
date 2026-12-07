@@ -82,7 +82,7 @@ class ConfirmedPolicyTests(unittest.TestCase):
         self.assertEqual(policy['credits']['business_shared_sources'], ['subscription', 'purchased'])
         self.assertEqual(policy['credits']['enterprise_included_grant'], 'monthly_shared_by_purchased_seats')
         self.assertFalse(policy['credits']['business_uses_personal_credits'])
-        self.assertFalse(policy['credits']['member_shared_limits'])
+        self.assertTrue(policy['credits']['member_shared_limits'])
         self.assertFalse(policy['auto_topup']['default_enabled'])
         self.assertTrue(policy['auto_topup']['requires_actual_shared_demand'])
         self.assertNotIn('checkout_enabled', policy)
