@@ -61,7 +61,8 @@ class Bench:
             images = []
             for image in self.jobs[args['job_id']]:
                 state = 'rejected' if image in self.rejected else self.states.get(image, 'reviewed')
-                images.append({'image_id': image, 'state': state, 'has_annotation': image in self.annotated,
+                # Like the production workbench, the job summary never flags annotations.
+                images.append({'image_id': image, 'state': state, 'has_annotation': False,
                                'counts': {'not_compliant': 1, 'cannot_judge': 0}})
             return {'status': self.status, 'progress': {'done': len(images), 'total': len(images)}, 'images': images,
                     'snapshot': {'engine': {'rule_snapshot': 'rs-1', 'control_points_version': 'cp-1', 'x': 1}}}

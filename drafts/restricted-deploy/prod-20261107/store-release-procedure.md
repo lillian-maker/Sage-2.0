@@ -32,9 +32,9 @@
 - **web 容器 nginx**（`docker-nginx.conf`，随镜像发布）：`/api/store/files` 请求体上限 21 MB（一张图最多 20 MB）、`/mcp/v1` 29 MB（`sage_upload` 最多 28 MB），其他路径仍是 3 MB；放行 `/oauth/device`、`/oauth/token`；`/mcp/v1` 透传 `Authorization`；`/install/market.md` 以 `text/markdown; charset=utf-8` 提供。
 - **宿主 nginx**（`prod-20261107/nginx-sagegogo.conf`）**要改**：新增 `location = /api/store/files`（21 MB）与 `location = /mcp/v1`（29 MB），反代设置与 `location /` 相同。在维护窗口内替换 `/etc/nginx/conf.d/sagegogo.com.conf`，`nginx -t` 通过后 `systemctl reload nginx`；替换前备份原文件。
 - **环境变量**：设备授权页链接与 MCP 地址取已有的 `SITE_URL`，没配时为 `https://sagegogo.com`。`SAGE_STORE_FILE_ROOT` 已写进 `compose.yaml`，不用另配。
-- **内容审核工作台**（周健团队提供地址与服务 Key 后才接）：
-  1. 服务 Key（`key_id.secret`）写进 `SAGE_DOCKER_SECRETS_DIR/auth_credentials.json` 的 `SAGE_STORE_REVIEW_KEY`（文件属 10001:10001、权限 0400，同 `compose.auth.yaml` 说明）；
-  2. `deployment.env` 填 `SAGE_STORE_REVIEW_MCP_URL`、`SAGE_STORE_EGRESS_HOSTS`（工作台域名，须为公网 HTTPS 443；出网代理不放行内网地址）；
+- **内容审核工作台**（生产地址 `https://ca.luteos.com/mcp`；拿到服务 Key 后才接）：
+  1. 服务 Key（`key_id.secret`，必须是 `auth_mode=hmac` 的 Key；只认 `Authorization` 的静态 Key 会让每个客户账户都被拒）写进 `SAGE_DOCKER_SECRETS_DIR/auth_credentials.json` 的 `SAGE_STORE_REVIEW_KEY`（文件属 10001:10001、权限 0400，同 `compose.auth.yaml` 说明）；
+  2. `deployment.env` 取消注释 `SAGE_STORE_REVIEW_MCP_URL=https://ca.luteos.com/mcp`、`SAGE_STORE_EGRESS_HOSTS=ca.luteos.com`（公网 HTTPS 443；出网代理不放行内网地址）；
   3. compose 命令与 `sage-prod-cron.sh` 的文件列表都加上 `-f compose.store.yaml`。
   - 没接之前：网页和 AI 工具发起的运行在提交时失败，预留的 credits 全部退回，页面显示“运行失败 · 未扣 credits”；目录、报价、API Key、设备授权都正常。工作流仍是“筹备中”，只有内测名单（`store_beta`）里的账户能报价。
 - **申诉结论短信 / 邮件**：模板 ID 由 `compose.store.yaml` 传入，审批标记保持 `"0"`；审批前只发站内通知。短信与邮件的实际发送依赖 `process_notifications`，它在 `/etc/cron.d/sage-prod` 里仍是注释（阶段 E 接通通知渠道后启用）。

@@ -694,7 +694,8 @@ def _sync(run):
             unit.state, unit.counts = state, counts
             unit.save(update_fields=['state', 'counts'])
         if state in ('reviewed', 'no_content') and not unit.fetched:
-            pending.append((unit, bool(info.get('has_annotation'))))
+            # The workbench job summary always reports has_annotation=false, so ask for every reviewed image.
+            pending.append((unit, state == 'reviewed' or bool(info.get('has_annotation'))))
     for unit, has_annotation in pending[:5]:
         _fetch_unit(run, unit, has_annotation)
     engine = {**run.engine, 'progress': job.get('progress') if isinstance(job.get('progress'), dict) else None}
