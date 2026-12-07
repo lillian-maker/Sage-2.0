@@ -156,7 +156,7 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
       if (capturedTopupMode === 'unknown') topups[0].state='unrecognized';
       return json({account_id:methodsWrongAccount ? one : capturedAccount,total:51,offset,
         next_offset:offset === 0 ? 50 : null,can_edit:false,has_unbound_authorizations:true,automatic_topup_supported:false,
-        items:[{id:orderId,channel:offset ? 'card' : 'alipay',state:offset ? 'removed' : 'removing',
+        items:[{id:offset ? '66666666-6666-4666-8666-666666666666' : orderId,channel:offset ? 'card' : 'alipay',state:offset ? 'removed' : 'removing',
           removal_requested_at:'2026-10-01T01:00:00Z',removed_at:offset ? '2026-10-01T02:00:00Z' : null,
           subscriptions:[{id:subscriptionId,cancellation_state:offset ? 'completed' : 'processing'}],
           retired_authorizations:[{id:one,subscription_id:subscriptionId,state:offset ? 'completed' : 'processing'}],
@@ -331,9 +331,27 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
     await page.getByRole('button',{name:'刷新申请记录',exact:true}).click(); await textContains('#procurement-records','History 0');
     await page.locator('#procurement-records summary').first().click();
     await textContains('#procurement-records','<img src=x'); assert.equal(await page.locator('#procurement-records img').count(),0);
-    await page.locator('[data-inquiries-next]').click(); await textContains('#procurement-records','History 50');
-    assert.equal(await page.locator('#procurement-records li').count(),1);
-    await page.locator('[data-inquiries-prev]').click(); await textContains('#procurement-records','History 0');
+    assert.equal(await page.locator('[data-inquiries-prev],[data-inquiries-next]').count(),0,'No previous/next paging remains');
+    const inquiryReads = () => apiRequests.filter(item => item.path === '/api/billing/purchase-inquiries' && item.method === 'GET').length;
+    const visibleInquiries = () => page.locator('#procurement-records .record-list > li:visible').count();
+    assert.equal(await page.locator('#procurement-records li').count(),50,'The first server page holds 50 inquiries');
+    assert.equal(await visibleInquiries(),20,'Only 20 inquiries are visible at first');
+    const beforeInquiryReads = inquiryReads();
+    await page.locator('[data-inquiries-more]').click();
+    assert.equal(await visibleInquiries(),40);
+    assert.equal(await page.locator('#procurement-records li').nth(20).evaluate(el=>el.querySelector('summary')===document.activeElement),true,'Focus moves to the first revealed inquiry');
+    await page.locator('[data-inquiries-more]').click();
+    assert.equal(await visibleInquiries(),50);
+    assert.equal(inquiryReads(),beforeInquiryReads,'Revealing loaded inquiries makes no request');
+    assert.equal(await page.locator('#procurement-records .list-more__done').count(),0);
+    await page.locator('[data-inquiries-more]').click(); await textContains('#procurement-records','History 50');
+    assert.equal(inquiryReads(),beforeInquiryReads+1,'The next page is read only once every loaded inquiry is visible');
+    assert.equal(await page.locator('#procurement-records li').count(),51,'Show more appends inquiries under the first page');
+    assert.equal(await visibleInquiries(),51);
+    assert.ok((await page.locator('#procurement-records').innerText()).includes('History 0'));
+    assert.equal(await page.locator('#procurement-records .list-more').isHidden(),true);
+    assert.equal((await page.locator('#procurement-records .list-more__done').innerText()).trim(),'已显示全部 51 条');
+    assert.equal(await page.locator('#procurement-records li').nth(50).evaluate(el=>el.querySelector('summary')===document.activeElement),true,'Focus moves to the first new inquiry');
     const inquiryStarted = new Promise(resolve=>{delayedInquiry=resolve;});
     await page.getByRole('button',{name:'刷新申请记录',exact:true}).click(); await inquiryStarted;
     inquiries = [{...savedInquiries[0],company:'Latest saved inquiry'}];
@@ -469,10 +487,15 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
     for (const width of [320,1440]) for (const lang of ['', '-en']) {
       await page.setViewportSize({width,height:1000}); await visit(`billing${lang}.html#organization`);
       await textContains('.organization-members','f***@example.test');
-      await page.locator('[data-org-offset="50"]').click();
+      assert.equal(await page.locator('[data-org-offset]').count(),0,'No offset paging remains');
+      await page.locator('[data-org-more]').click();
       await textContains('.organization-members','z***@example.test');
-      await page.locator('[data-org-offset="0"]').click();
-      await textContains('.organization-members','f***@example.test');
+      assert.equal(await page.locator('.organization-members > li').count(),2,'Show more appends members under the first page');
+      assert.ok((await page.locator('.organization-members').innerText()).includes('f***@example.test'));
+      assert.equal(await page.locator('[data-org-more]').isVisible(),false);
+      assert.equal(await page.locator('.list-more__done').count(),0,'"All N shown" appears only above 20 rows');
+      // The new member row has no control and the button is gone, so the row itself takes focus.
+      assert.equal(await page.locator('.organization-members > li').nth(1).evaluate(el=>el===document.activeElement),true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),true,`organization ${lang} ${width}`);
       const directory = path.resolve(__dirname,'../tmp/billing-design-qa'); fs.mkdirSync(directory,{recursive:true});
       await page.screenshot({path:path.join(directory,`organization-${width}${lang}.png`),fullPage:true});
@@ -492,15 +515,18 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
       await textContains('#account-live',lang ? 'Automatic charges are not enabled' : '自动扣款尚未启用');
       assert.equal(await page.locator('[data-method-topup]').count(),5);
       assert.equal(await page.locator('[data-method-topup] button').count(),0);
-      await page.locator('[data-method-offset="50"]').focus();
+      assert.equal(await page.locator('[data-method-offset]').count(),0,'No offset paging remains');
+      await page.locator('[data-method-more]').focus();
       await page.keyboard.press('Enter');
-      await textContains('#account-live',lang ? 'Revocation confirmed' : '撤销已确认');
-      assert.equal(await page.locator('#payment-methods-title').evaluate(el=>el===document.activeElement),true);
-      await page.locator('[data-method-offset="0"]').focus();
-      await page.keyboard.press('Enter');
+      await textContains('#account-live',lang ? 'Removal completed' : '完成移除');
+      assert.equal(await page.locator('#account-live .subscription-card').count(),2,'Show more appends the next payment method');
       await textContains('#account-live',lang ? 'Payments requiring review' : '待核对交易');
-      assert.equal(await page.locator('#payment-methods-title').evaluate(el=>el===document.activeElement),true);
+      assert.equal(await page.locator('[data-method-more]').isVisible(),false);
+      assert.equal(await page.locator('.list-more__done').count(),0,'"All N shown" appears only above 20 rows');
+      assert.equal(await page.locator('#account-live .subscription-card').nth(1).evaluate(el=>el===document.activeElement),true,'The new card takes focus');
       await page.locator('[data-method-refresh]').click();
+      await page.locator('[data-method-more]').waitFor();
+      assert.equal(await page.locator('#account-live .subscription-card').count(),1,'Refresh reloads from the first page');
       await textContains('#account-live',lang ? 'Removal in progress' : '移除处理中');
       assert.equal(await page.locator('#payment-methods-title').evaluate(el=>el===document.activeElement),true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),true);
@@ -540,7 +566,17 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
       await page.setViewportSize({width:320,height:1000});
       await visit(`billing${lang}.html#payment-methods`);
       await textContains('#account-live',lang ? 'Removal in progress' : '移除处理中');
-      await page.locator('[data-method-offset="50"]').focus();
+      // A failed Show more keeps the loaded card and leaves focus on the button.
+      await page.locator('[data-method-more]').focus();
+      methodsFail=true;await page.keyboard.press('Enter');
+      await page.waitForFunction(text=>document.querySelector('.list-more [role="status"]')?.textContent===text,lang?'Could not load more. Try again.':'没能读取更多，请重试。');
+      assert.equal(await page.locator('#account-live .subscription-card').count(),1);
+      assert.equal(await page.locator('[data-method-more]').evaluate(el=>el===document.activeElement&&!el.disabled),true);
+      methodsFail=false;await page.keyboard.press('Space');
+      await textContains('#account-live',lang ? 'Removal completed' : '完成移除');
+      assert.equal(await page.locator('#account-live .subscription-card').nth(1).evaluate(el=>el===document.activeElement),true);
+      // A failed refresh focuses the announced result; retry restores the result title.
+      await page.locator('[data-method-refresh]').focus();
       methodsFail=true;await page.keyboard.press('Enter');
       await textContains('#payment-methods-error',lang ? 'status is unknown' : '状态未知');
       assert.equal(await page.locator('#payment-methods-error').getAttribute('role'),'status');
@@ -548,15 +584,15 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
       await page.keyboard.press('Tab');
       assert.equal(await page.locator('[data-method-retry]').evaluate(el=>el===document.activeElement),true);
       methodsFail=false;await page.keyboard.press('Space');
-      await textContains('#account-live',lang ? 'Revocation confirmed' : '撤销已确认');
+      await textContains('#account-live',lang ? 'Removal in progress' : '移除处理中');
       assert.equal(await page.locator('#payment-methods-title').evaluate(el=>el===document.activeElement),true);
       await page.keyboard.press('Tab');
-      assert.equal(await page.locator('[data-method-offset="0"]').evaluate(el=>el===document.activeElement),true);
+      assert.ok(await page.evaluate(()=>document.activeElement!==document.body&&document.querySelector('#account-live').contains(document.activeElement)));
       await page.keyboard.press('Shift+Tab');
       assert.ok(await page.evaluate(()=>document.activeElement!==document.body));
       assert.equal(writes.length,beforeMethods);
     }
-    checks.push('Payment-method pagination uses Enter, Tab and Space; failure focuses a announced result, retry restores the result title, and keyboard navigation remains within a logical page order in both languages without writes');
+    checks.push('Payment-method Show more uses Enter and Space, keeps the loaded card on failure; a failed refresh focuses an announced result, retry restores the result title, and keyboard navigation remains within a logical page order in both languages without writes');
     for (const width of [320,1440]) for (const lang of ['', '-en']) {
       await page.setViewportSize({width,height:1000}); await visit(`billing${lang}.html#credits`);
       await textContains('#account-live',lang ? 'Business auto top-up' : '企业自动充值');
@@ -800,15 +836,19 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
     const viewPath = (name,lang) => `${name}${lang}.html${name==='checkout'?`?quote=${lifecycleQuoteId}`:name==='billing'?'#credits':''}`;
     const readyView = async name => {
       if(name==='billing')await textContains('.account-metrics','0.00');
-      else if(name==='pricing')await page.locator('#pricing-subscription-status[data-ready="true"]').waitFor();
+      else if(name==='pricing')await page.locator('.pricing-heading[data-subscription-state="ready"]').waitFor();
       else await textContains('#purchase-summary','Fixture private quote benefit');
     };
     subscriptions=[makeSubscription()];subscriptionsEnabled=true;
     for(const lang of ['', '-en']) for(const name of views) {
       for(const status of [200,401]) {
         state=makeSession();await visit(viewPath(name,lang));await readyView(name);
+        if(name==='pricing'){
+          // Pricing offers no account switcher, so pending-selection restore is exercised on bills and checkout only.
+          assert.equal(await page.locator('#billing-account-select').count(),0,'Pricing has no billing account switcher');
+        } else {
         const before=writes.length,held=holdSessionOperation('select',status);
-        await page.locator('#billing-account-context #billing-account-select').selectOption(two);await held.waiting;
+        await page.locator(name==='billing'?'#billing-account-context #billing-account-select':'.billing-identity .identity-row #billing-account-select').selectOption(two);await held.waiting;
         await hideBilling();state=makeSession();await restoreBilling();
         await page.locator('#billing-account-select').waitFor({state:'attached'});
         assert.equal(await page.locator('#billing-account-select').isDisabled(),false,'Restoring a pending selection must reset busy state');
@@ -817,12 +857,13 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
         assert.equal(await page.locator('#billing-account-select').isDisabled(),false);
         assert.equal(await page.locator('#session-alert').count(),0);
         assert.equal(writes.length,before+1,'Restore never repeats account-selection POST');
+        }
         const beforeHideRequests=apiRequests.length;
         const cleared=await page.evaluate(()=>{
           window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
           return {identity:document.querySelector('.nav-account summary')?.textContent.includes('Fixture user'),
             metrics:document.querySelectorAll('.account-metrics').length,
-            subscription:document.querySelectorAll('#pricing-subscription-status .record-list').length,
+            subscription:document.querySelectorAll('#pricing-subscription-status').length,
             quote:document.querySelector('#purchase-summary')?.textContent.includes('Fixture private quote benefit')||false};
         });
         assert.deepEqual(cleared,{identity:false,metrics:0,subscription:0,quote:false},`${name} clears user-specific DOM on pagehide`);
@@ -832,6 +873,25 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
       }
     }
     checks.push('All three billing views restore after pending account selection; late 200/401/finally cannot switch or disable the new session, pagehide clears private DOM, no automatic selection POST');
+    for(const lang of ['', '-en']) {
+      state=makeSession();await visit(viewPath('checkout',lang));await readyView('checkout');
+      const row=page.locator('.billing-identity .identity-row');
+      assert.equal((await row.locator('.identity-switch-label').innerText()).trim(),lang?'Switch billing account':'切换计费账户');
+      assert.equal(await row.locator('#billing-account-select option').count(),2);
+      assert.equal(await row.locator('#billing-account-select').inputValue(),one);
+      assert.equal(await page.locator('.account-dropdown select').count(),0,'The header menu holds no account switcher');
+      const before=writes.length;
+      await row.locator('#billing-account-select').selectOption(two);
+      await page.waitForFunction(id=>{const select=document.querySelector('.billing-identity #billing-account-select');return select&&select.value===id&&!select.disabled;},two);
+      await readyView('checkout');
+      assert.deepEqual(writes.slice(before),['/api/billing/accounts/select'],'Switching on checkout reuses the account-selection request only');
+      assert.equal(await page.evaluate(()=>document.activeElement?.id),'billing-account-select-button','Focus returns to the switcher after the checkout re-renders');
+      state=makeSession();state.accounts=[accounts[0]];
+      await visit(viewPath('checkout',lang));await readyView('checkout');
+      assert.equal(await row.locator('#billing-account-select').count(),0,'A single account is shown read-only');
+      assert.equal((await row.locator('strong').innerText()).trim(),'Fixture personal');
+    }
+    checks.push('Checkout billing-account card switches between two accounts in place (label, options, one selection POST, focus kept) and stays read-only for a single account in both languages');
     for(const lang of ['', '-en']) for(const name of views) {
       state=makeSession();await visit(viewPath(name,lang));await readyView(name);
       const before=writes.length;logoutFails=true;const held=holdSessionOperation('logout');
@@ -841,7 +901,7 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
       await textContains('#session-alert','f***@example.test');
       assert.equal(await page.locator('.account-metrics').count(),0);
       assert.equal(await page.locator('#purchase-summary').filter({hasText:'Fixture private quote benefit'}).count(),0);
-      assert.equal(await page.locator('#pricing-subscription-status .record-list').count(),0);
+      assert.equal(await page.locator('#pricing-subscription-status').count(),0,'Pricing shows no subscription block; subscriptions live in billing');
       assert.equal(await page.locator('#session-alert button').isDisabled(),false);
       await finishSessionOperation(held,'/api/auth/logout');
       await textContains('#session-alert',lang?'sign-out':'退出');
@@ -858,7 +918,7 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
       await page.locator('#session-alert button').click();
       await page.locator('.account-login').waitFor({state:'attached'});
       await page.waitForFunction(()=>!document.querySelector('#session-alert'));
-      assert.equal(writes.length,before+2,'Only an explicit retry adds one sign-out POST');
+      assert.equal(writes.length,before+2,`${name}${lang}: only an explicit retry adds one sign-out POST`);
       assert.equal(sessionReads,beforeRetryReads+1,'An explicit retry must recheck the current session and use its current CSRF token');
     }
     checks.push('Pending failed sign-out survives page restoration on all three views with hidden finances and an explicit retry using freshly checked CSRF; bilingual 320px 200% main content, no automatic POST');

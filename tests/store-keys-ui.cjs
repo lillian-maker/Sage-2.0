@@ -140,7 +140,7 @@ function sampleKeys(){seq=0;return [makeKey('Claude',{month_used:'320',reserved:
  assert.equal(await page.getByRole('button',{name:'确认授权'}).isDisabled(),true,'confirm disabled at the limit');
  await shot('device-9-limit-zh-1440');
  await page.getByText('替换其中一把').click();
- await page.getByLabel('要替换的 Key').selectOption({index:1});
+ await page.getByLabel('要替换的 Key').click();await page.locator('#k-replace-menu [role="option"]').nth(1).click();
  assert.equal(await page.getByRole('button',{name:'确认授权'}).isDisabled(),false,'replace is allowed at the limit');
  await panel.getByText(/本次授权：新建 Key「Codex」，替换「Tool 2」/).waitFor();
  await size(320,900);await noOverflow('device key step 320');await shot('device-key-zh-320');

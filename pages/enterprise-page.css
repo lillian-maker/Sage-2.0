@@ -100,3 +100,9 @@ html:lang(zh-CN) .ep-eyebrow{letter-spacing:.08em}
 .ep-panel-copy li:before{content:"";position:absolute;left:0;top:9px;width:6px;height:6px;border-radius:50%;background:#396397}
 @media(max-width:1000px){.ep-panel{grid-template-columns:1fr;gap:24px}}
 @media(max-width:600px){.ep-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px 16px}.ep-tabs button{flex:none}.ep-panel-copy h3{font-size:19px}}
+/* Phase labels sit over the chain: 01 spans systems + knowledge, 02 the Sage hub, 03 approval + delivery. Columns mirror .ep-business-chain. */
+.ep-architecture-labels{display:grid;grid-template-columns:2.2fr .9fr 2.15fr;gap:22px;margin:32px 0 0;text-align:left;font-size:12px;line-height:1.5;letter-spacing:.04em;color:#63758a}
+.ep-architecture-labels span{border-top:1px solid #dce7f1;padding-top:10px;white-space:nowrap}
+.ep-architecture-labels span:nth-child(2){text-align:center;color:#396397}
+@media(max-width:1100px){.ep-architecture-labels{gap:17px}}
+@media(max-width:900px){.ep-architecture-labels{display:none}}

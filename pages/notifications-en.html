@@ -5,7 +5,7 @@
   <title>Notifications · Sage</title>
   <link rel="stylesheet" href="redesign.css?v=fc7e6338509c"><link rel="stylesheet" href="experience.css?v=5c6822f306c5">
   <script src="notifications.js?v=aba46b2e7422" defer></script>
-<link rel="stylesheet" href="content-pages.css?v=44d373c666e4"><script src="site-shell.js?v=50f2f15739e7" defer></script>
+<link rel="stylesheet" href="content-pages.css?v=ee5cc86decbc"><script src="site-shell.js?v=63c00f3f4a4c" defer></script>
 <meta name="description" content="View Sage payment, subscription, refund, security and membership updates. Only authorized records are shown.">
 <meta name="robots" content="noindex,nofollow">
 <link rel="canonical" href="https://sagegogo.com/pages/notifications-en.html">
@@ -53,7 +53,9 @@
  window.addEventListener('popstate',syncLinks);
  function close(restore=false){menu.hidden=true;button.setAttribute('aria-expanded','false');if(restore)button.focus();}
  function open(){syncLinks();menu.hidden=false;button.setAttribute('aria-expanded','true');}
- root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')open();});
+ // Crossing the globe on the way into an open account menu must not cover that menu with this one; open only if the pointer stays here.
+ const accountOpen=()=>document.querySelector('.sage-account-menu[open],.nav-account[open]');
+ root.addEventListener('pointerenter',event=>{if(event.pointerType!=='mouse')return;if(!accountOpen()){open();return;}setTimeout(()=>{if(root.matches(':hover')&&!accountOpen())open();},450);});
  root.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse'&&!menu.contains(document.activeElement))close();});
  button.addEventListener('click',event=>{if(event.pointerType==='mouse'){open();return;}if(menu.hidden)open();else close();});
  button.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();event.stopPropagation();menu.hidden=false;button.setAttribute('aria-expanded','true');links[0].focus();}});

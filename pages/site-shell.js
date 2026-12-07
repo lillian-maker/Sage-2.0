@@ -101,8 +101,17 @@
   const summary=menu.querySelector('summary');summary.setAttribute('aria-expanded',String(menu.open));
   summary.addEventListener('click',event=>{if(event.pointerType==='mouse'){event.preventDefault();menu.open=true;}});
   menu.addEventListener('toggle',()=>summary.setAttribute('aria-expanded',String(menu.open)));
-  menu.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')menu.open=true;});
-  menu.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse'&&!menu.querySelector('.sage-account-panel,.account-dropdown')?.contains(document.activeElement))menu.open=false;});
+  // The trigger is much narrower than the right-aligned panel, so a diagonal move toward a menu item leaves the menu before reaching it.
+  // Closing waits briefly, and keeps waiting while the pointer stays inside the triangle from the exit point to the panel's top edge.
+  const panelOf=()=>menu.querySelector('.sage-account-panel,.account-dropdown');
+  let closeTimer=0,exit=null;
+  const side=(p,a,b)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);
+  const track=event=>{const box=panelOf()?.getBoundingClientRect();if(!exit||!box)return;const p={x:event.clientX,y:event.clientY},l={x:box.left,y:box.top},r={x:box.right,y:box.top},s=[side(p,exit,l),side(p,l,r),side(p,r,exit)];if(s.every(v=>v>=0)||s.every(v=>v<=0))schedule();};
+  const cancelClose=()=>{clearTimeout(closeTimer);closeTimer=0;exit=null;document.removeEventListener('pointermove',track);};
+  const close=()=>{cancelClose();if(!menu.matches(':hover')&&!panelOf()?.contains(document.activeElement))menu.open=false;};
+  const schedule=()=>{clearTimeout(closeTimer);closeTimer=setTimeout(close,400);};
+  menu.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse'){cancelClose();menu.open=true;}});
+  menu.addEventListener('pointerleave',event=>{if(event.pointerType!=='mouse'||!menu.open)return;cancelClose();exit={x:event.clientX,y:event.clientY};document.addEventListener('pointermove',track);schedule();});
   menu.addEventListener('focusout',event=>{if(event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;});
  }
  document.addEventListener('click',event=>document.querySelectorAll('.sage-account-menu[open],.nav-account[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;}));
@@ -196,7 +205,89 @@
   document.addEventListener('click',event=>{if(!root.contains(event.target)&&floating())close();});
   root.addEventListener('focusout',event=>{if(event.relatedTarget&&!root.contains(event.relatedTarget)&&floating())close();});
  }
- function alignNavigation(){
+ // Single-choice selects use the language-menu look; the hidden native select stays the source of value, events and form data.
+ const nativeValue=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value'),nativeIndex=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'selectedIndex');
+ let selectCount=0;
+ const closeOpenSelects=keep=>document.querySelectorAll('.sage-select.is-open').forEach(wrap=>{if(!keep||!wrap.contains(keep))wrap.dispatchEvent(new CustomEvent('sage-select-close'));});
+ document.addEventListener('pointerdown',event=>closeOpenSelects(event.target));
+ window.addEventListener('scroll',event=>closeOpenSelects(event.target instanceof Node?event.target:null),true);
+ window.addEventListener('resize',()=>closeOpenSelects(null));
+ function enhanceSelect(select){
+  if(select.dataset.sageSelect||select.multiple||select.size>1||select.closest('[data-native-select]'))return;
+  select.dataset.sageSelect='true';
+  const filter=select.closest('.store-select'),prefix=filter?.querySelector('small')?.textContent.replace(/[:：]\s*$/,'').trim();
+  if(!select.id)select.id='sage-select-'+(++selectCount);
+  const labels=[...(select.labels||[])],ariaName=select.getAttribute('aria-label');
+  const wrap=document.createElement('span');wrap.className='sage-select'+(filter?' sage-select--filter':'')+(select.closest('form,.store-field')||select.classList.contains('store-input')?' sage-select--block':'');
+  const button=document.createElement('button');button.type='button';button.id=select.id+'-button';button.className='sage-select__toggle';
+  button.setAttribute('aria-haspopup','listbox');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls',select.id+'-menu');
+  button.innerHTML=`${prefix?'<span class="sage-select__prefix"></span>':''}<span class="sage-select__value"></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>`;
+  if(prefix)button.querySelector('.sage-select__prefix').textContent=prefix+text('：',':\u00a0');
+  const menu=document.createElement('ul');menu.className='sage-select__menu';menu.id=select.id+'-menu';menu.setAttribute('role','listbox');menu.hidden=true;
+  const valueNode=button.querySelector('.sage-select__value');
+  let items=[];
+  function sync(){
+   const option=select.options[nativeIndex.get.call(select)];
+   valueNode.textContent=option?option.textContent:'';
+   button.disabled=select.disabled;
+   wrap.classList.toggle('is-set',Boolean(filter&&nativeValue.get.call(select)!==''));
+   if(ariaName||!labels.length)button.setAttribute('aria-label',`${ariaName||prefix||''}${ariaName||prefix?text('：',': '):''}${valueNode.textContent}`);
+   if(!menu.hidden)build();
+  }
+  function build(){
+   const current=nativeIndex.get.call(select);
+   menu.replaceChildren(...[...select.options].map((option,index)=>{const li=document.createElement('li');li.setAttribute('role','option');li.tabIndex=-1;li.dataset.index=String(index);li.textContent=option.textContent;li.setAttribute('aria-selected',String(index===current));if(option.disabled)li.setAttribute('aria-disabled','true');return li;}));
+   items=[...menu.children];
+  }
+  function place(){
+   const box=button.getBoundingClientRect(),width=Math.max(box.width,184),view=document.documentElement.clientWidth,height=window.innerHeight;
+   menu.style.minWidth=Math.min(width,view-32)+'px';
+   const own=menu.getBoundingClientRect();
+   let left=box.left;if(left+own.width>view-16)left=Math.max(16,view-16-own.width);
+   let top=box.bottom+8;if(top+own.height>height-16&&box.top-8-own.height>=16)top=box.top-8-own.height;
+   menu.style.left=left+'px';menu.style.top=top+'px';
+  }
+  function close(focus){if(menu.hidden)return;menu.hidden=true;wrap.classList.remove('is-open');button.setAttribute('aria-expanded','false');if(focus)button.focus();}
+  function open(start){
+   if(select.disabled)return;
+   document.querySelectorAll('.sage-select.is-open').forEach(other=>{if(other!==wrap)other.dispatchEvent(new CustomEvent('sage-select-close'));});
+   build();menu.hidden=false;wrap.classList.add('is-open');button.setAttribute('aria-expanded','true');place();
+   const enabled=items.filter(li=>!li.hasAttribute('aria-disabled'));
+   (start==='last'?enabled[enabled.length-1]:items[nativeIndex.get.call(select)]||enabled[0])?.focus({preventScroll:true});
+  }
+  function choose(li){
+   if(!li||li.hasAttribute('aria-disabled'))return;
+   const index=Number(li.dataset.index);
+   if(index!==nativeIndex.get.call(select)){nativeIndex.set.call(select,index);select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}
+   sync();close(true);
+  }
+  function move(step){const enabled=items.filter(li=>!li.hasAttribute('aria-disabled'));const at=enabled.indexOf(document.activeElement);const next=step==='first'?enabled[0]:step==='last'?enabled[enabled.length-1]:enabled[Math.min(enabled.length-1,Math.max(0,at+step))];next?.focus();}
+  wrap.addEventListener('sage-select-close',()=>close(false));
+  button.addEventListener('click',()=>menu.hidden?open():close(false));
+  button.addEventListener('keydown',event=>{if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();open(event.key==='ArrowUp'?'last':undefined);}});
+  menu.addEventListener('click',event=>choose(event.target.closest('[role="option"]')));
+  menu.addEventListener('keydown',event=>{
+   if(event.key==='ArrowDown'){event.preventDefault();move(1);}
+   else if(event.key==='ArrowUp'){event.preventDefault();move(-1);}
+   else if(event.key==='Home'){event.preventDefault();move('first');}
+   else if(event.key==='End'){event.preventDefault();move('last');}
+   else if(event.key==='Enter'||event.key===' '){event.preventDefault();choose(document.activeElement.closest('[role="option"]'));}
+   else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(true);}
+   else if(event.key==='Tab')close(false);
+  });
+  // Programmatic value changes fire no event; mirror them on the trigger.
+  Object.defineProperty(select,'value',{configurable:true,get(){return nativeValue.get.call(this);},set(value){nativeValue.set.call(this,value);sync();}});
+  Object.defineProperty(select,'selectedIndex',{configurable:true,get(){return nativeIndex.get.call(this);},set(value){nativeIndex.set.call(this,value);sync();}});
+  select.addEventListener('change',sync);
+  select.addEventListener('focus',()=>button.focus());
+  new MutationObserver(sync).observe(select,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','selected']});
+  select.tabIndex=-1;select.setAttribute('aria-hidden','true');
+  for(const label of labels)if(label.htmlFor===select.id)label.htmlFor=button.id;
+  (filter||select).replaceWith(wrap);
+  wrap.append(button,select,menu);
+  sync();
+ } function alignNavigation(){
+  document.querySelectorAll('select:not([data-sage-select])').forEach(enhanceSelect);
   productSwitchers();
   notificationBell();
   document.querySelectorAll('.sage-account-menu,.nav-account').forEach(wireAccountHover);

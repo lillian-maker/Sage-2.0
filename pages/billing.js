@@ -23,7 +23,7 @@
   let seats = /^[0-9]+$/.test(initial.get('seats') || '') ? Number(initial.get('seats')) : 1;
   if (!Number.isSafeInteger(seats) || seats < 1 || seats > 10000) seats = 1;
   const boundary = t('订阅服务暂未开放购买。你可以查看方案；开通后将明确展示权益和费用。','Subscriptions are not yet available to purchase. Explore the plans now; full benefits and charges will be shown before purchases open.');
-  let session = null, sessionState = 'loading', sessionBusy = false, accountVersion = 0, sessionVersion = 0;
+  let session = null, sessionState = 'loading', sessionBusy = false, accountVersion = 0, sessionVersion = 0, pendingAccountId = null, checkoutRun = 0;
   let sessionNotice = '', logoutToken = null, logoutPending = false, logoutUserId = null;
   let purchaseRefresh = null, purchaseCatalog = null, closeMemberDialog = null;
   let googlePayScript = null;
@@ -63,7 +63,7 @@
     return result;
   }
   async function loadSession() {
-    const version = ++sessionVersion; accountVersion++; session = null; sessionBusy = false; logoutToken = null; sessionState = 'loading';
+    const version = ++sessionVersion; accountVersion++; session = null; sessionBusy = false; pendingAccountId = null; logoutToken = null; sessionState = 'loading';
     sessionNotice = logoutPending ? t('本页账户数据已清除，正在重新确认退出状态。','Account data is cleared from this page. Rechecking sign-out status.') : ''; refreshSessionView();
     try {
       const result = await api('/api/auth/session');
@@ -109,21 +109,23 @@
     label.title = label.textContent;
     let identity;
     if (session?.authenticated) {
-      identity = `<p class="account-identifier">${escape(session.user.masked_identifier || '')}</p><label for="billing-account-select">${t('当前计费账户','Current billing account')}</label><select id="billing-account-select" ${sessionBusy ? 'disabled' : ''}>${session.accounts.map(item => `<option value="${escape(item.id)}" ${item.id === session.active_account_id ? 'selected' : ''}>${escape(accountName(item))} · ${item.kind === 'personal' ? t('个人','Personal') : t('企业','Business')}</option>`).join('')}</select><button type="button" class="text-link" id="account-logout" ${sessionBusy ? 'disabled' : ''}>${t('退出登录','Sign out')}</button>`;
+      identity = `<a href="${page('profile')}">${t('个人设置','Personal settings')}</a><button type="button" id="account-logout" ${sessionBusy?'disabled':''}>${t('退出登录','Sign out')}</button>`;
     } else {
       const stateText = sessionState === 'loading' ? t('正在检查登录状态…','Checking sign-in status…') : sessionState === 'signed-out' ? t('登录后查看你的订阅与账单。','Sign in to view your subscriptions and billing.') : accountUnavailable;
       identity = `<p>${stateText}</p><a class="account-login" href="${escape(authURL())}">${t('登录 / 注册','Sign in / Register')}</a>${sessionState === 'unavailable' ? `<button type="button" class="text-link" id="session-retry">${t('重新连接','Reconnect')}</button>` : ''}`;
     }
     document.querySelector('#billing-account-context')?.remove();
+    // While a selection is pending the active id is cleared; keep showing the requested account instead of the first option.
+    const accountOptions = () => session.accounts.map(item => `<option value="${escape(item.id)}" ${item.id === (session.active_account_id ?? pendingAccountId) ? 'selected' : ''}>${escape(accountName(item))}${item.kind === 'personal' ? '' : ' · '+t('企业','Business')}</option>`).join('');
     if(session?.authenticated){
-      const context=document.createElement('section');context.id='billing-account-context';context.className='account-context';context.setAttribute('aria-label',t('计费账户','Billing account'));context.innerHTML=identity.replace(/<button[^>]+id="account-logout"[\s\S]*?<\/button>/,'');(document.querySelector('.billing-center-sidebar') || document.querySelector('#main')).prepend(context);
-      identity=`<a href="${page('profile')}">${t('个人设置','Personal settings')}</a><button type="button" id="account-logout" ${sessionBusy?'disabled':''}>${t('退出登录','Sign out')}</button>`;
+      // The switcher lives at the bottom of the account-area sidebar, only for people with more than one account.
+      const sidebar=document.querySelector('.billing-center-sidebar');
+      if(sidebar&&session.accounts.length>1){const context=document.createElement('section');context.id='billing-account-context';context.className='account-context account-switch';context.setAttribute('aria-label',t('计费账户','Billing account'));context.innerHTML=`<label for="billing-account-select">${t('当前计费账户','Current billing account')}</label><select id="billing-account-select" ${sessionBusy ? 'disabled' : ''}>${accountOptions()}</select>`;sidebar.append(context);}
     }
     menu.innerHTML = `${identity}<p class="field-error" id="session-notice" role="status">${escape(sessionNotice)}</p>${logoutPending ? `<button type="button" class="text-link" id="logout-retry" ${sessionBusy || sessionState === 'loading' ? 'disabled' : ''}>${t('重试退出登录','Retry sign-out')}</button>` : ''}`;
     document.querySelector('#session-retry')?.addEventListener('click', loadSession);
     document.querySelector('#account-logout')?.addEventListener('click', logout);
     document.querySelector('#logout-retry')?.addEventListener('click', logout);
-    document.querySelector('#billing-account-select')?.addEventListener('change', selectAccount);
     document.querySelector('#session-alert')?.remove();
     if (sessionNotice) {
       const alert = document.createElement('div'); alert.id = 'session-alert'; alert.className = 'notice error'; alert.setAttribute('role', 'alert');
@@ -134,12 +136,22 @@
       document.querySelector('main')?.prepend(alert);
     }
     const row = document.querySelector('.billing-identity .identity-row');
-    if (row) row.innerHTML = `${icon('person')}<div><strong>${escape(account ? accountName(account) : t('尚未确认计费账户','Billing account not confirmed'))}</strong><p>${session?.authenticated ? t('当前账户仅用于查看方案；订阅支付尚未开放。','This account is used to review plans; subscription payment is not yet available.') : t('请先登录并确认归属，当前不接受付款。','Sign in to confirm your billing account. No payment is accepted.')}</p>${!session?.authenticated ? `<a class="text-link" href="${escape(authURL())}">${t('登录 / 注册','Sign in / Register')}</a>` : ''}</div>${icon('lock')}`;
+    // Checkout lets people with several accounts choose the paying account in place; the sidebar switcher only exists in the account area.
+    const switchable = Boolean(row && session?.authenticated && session.accounts.length > 1);
+    if (row) row.innerHTML = `${icon('person')}<div>${switchable ? `<label class="identity-switch-label" for="billing-account-select">${t('切换计费账户','Switch billing account')}</label><select id="billing-account-select" ${sessionBusy ? 'disabled' : ''}>${accountOptions()}</select>` : `<strong>${escape(account ? accountName(account) : t('尚未确认计费账户','Billing account not confirmed'))}</strong>`}<p>${session?.authenticated ? t('当前账户仅用于查看方案；订阅支付尚未开放。','This account is used to review plans; subscription payment is not yet available.') : t('请先登录并确认归属，当前不接受付款。','Sign in to confirm your billing account. No payment is accepted.')}</p>${!session?.authenticated ? `<a class="text-link" href="${escape(authURL())}">${t('登录 / 注册','Sign in / Register')}</a>` : ''}</div>${icon('lock')}`;
+    document.querySelector('#billing-account-select')?.addEventListener('change', selectAccount);
+  }
+  // Re-rendering replaces the switcher, so return focus to its replacement unless the person already moved on.
+  function refocusAccountSwitch() {
+    setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      (document.querySelector('#billing-account-select-button') || document.querySelector('#billing-account-select'))?.focus();
+    });
   }
   async function selectAccount(event) {
     const id = event.target.value;
     if (sessionBusy || !session?.accounts.some(item => item.id === id)) return;
-    const version = ++sessionVersion; accountVersion++; sessionBusy = true; sessionNotice = '';
+    const version = ++sessionVersion; accountVersion++; sessionBusy = true; sessionNotice = ''; pendingAccountId = id;
     const token = session.csrf_token;
     // Clear the prior account immediately; never keep it visible while a selection is pending.
     session = {...session,active_account_id:null}; refreshSessionView();
@@ -151,7 +163,13 @@
     } catch (error) {
       if (version !== sessionVersion) return;
       session = null; sessionState = 'unavailable'; sessionNotice = requestError(error, t('账户切换未能确认，请重新连接。原账户数据已从本页清除。','Account switching could not be confirmed. Reconnect; the previous account data has been cleared.'));
-    } finally { if (version === sessionVersion) { sessionBusy = false; refreshSessionView(); } }
+    } finally {
+      if (version === sessionVersion) {
+        sessionBusy = false; pendingAccountId = null; refreshSessionView();
+        // Reference checkout has no purchase refresh; re-run it so the amount and any purchasable product follow the new account.
+        if (view === 'checkout' && !purchaseRefresh && catalog && activeAccount()) checkout().catch(() => fail(t('方案信息暂时无法加载。请重新加载，或返回首页。','Plan information could not be loaded. Retry or return to the homepage.'))).finally(refocusAccountSwitch); else refocusAccountSwitch();
+      }
+    }
   }
   async function logout() {
     if (sessionBusy || sessionState === 'loading') return;
@@ -233,7 +251,7 @@
   }
   function pricing() {
     document.title = t('价格 · Sage','Pricing · Sage');
-    shell(`<header class="page-heading pricing-heading"><span class="eyebrow">${t('Sage 订阅','SAGE MEMBERSHIP')}</span><h1>${t('选择适合你的 Sage 计划','Choose your Sage plan')}</h1><p>${t('从个人经营到企业协作，选择适合你的方案与使用节奏','Find the right plan for individual work or business collaboration.')}</p><div class="segmented audience-control" role="group" aria-label="${t('方案类型','Plan type')}"><button data-audience="personal" aria-pressed="${audience === 'personal'}">${t('个人版','Personal')}</button><button data-audience="business" aria-pressed="${audience === 'business'}">${t('企业版','Business')}</button></div></header><section id="pricing-subscription-status" class="policy-block" aria-live="polite"></section><div class="controls"><h2>${audience === 'personal' ? t('个人方案','Personal plans') : t('企业方案','Business plans')}</h2><div class="segmented" role="group" aria-label="${t('付费周期','Billing cycle')}"><button data-cycle="monthly" aria-pressed="${cycle === 'monthly'}">${t('连续包月','Monthly renewal')}</button><button data-cycle="annual" aria-pressed="${cycle === 'annual'}">${t('连续包年','Annual renewal')}</button></div></div><p class="notice">${icon('info-circle')}${boundary}</p><div id="plans" class="plan-grid ${audience === 'business' ? 'business' : ''}" aria-live="polite"></div><section class="credits-entry"><div>${icon('wallet2')}<div><h2>${t('按需加购 Sage Credits','Buy additional Sage Credits')}</h2><p>${t('每笔购买独立有效 12 个月，不改变订阅周期','Each purchase lasts 12 months and does not change your subscription term.')}</p></div></div><a class="button" href="${page('billing')}#credits">${t('了解加购','Explore add-ons')}</a></section>${faqs()}`);
+    shell(`<header class="page-heading pricing-heading"><h1>${t('选择适合你的 Sage 计划','Choose your Sage plan')}</h1><p>${t('从个人到企业，选择适合你的方案。','Plans for individuals and businesses.')}</p><div class="segmented audience-control" role="group" aria-label="${t('方案类型','Plan type')}"><button data-audience="personal" aria-pressed="${audience === 'personal'}">${t('个人版','Personal')}</button><button data-audience="business" aria-pressed="${audience === 'business'}">${t('企业版','Business')}</button></div></header><div class="controls"><h2>${audience === 'personal' ? t('个人方案','Personal plans') : t('企业方案','Business plans')}</h2><div class="segmented" role="group" aria-label="${t('付费周期','Billing cycle')}"><button data-cycle="monthly" aria-pressed="${cycle === 'monthly'}">${t('连续包月','Monthly renewal')}</button><button data-cycle="annual" aria-pressed="${cycle === 'annual'}">${t('连续包年','Annual renewal')}</button></div></div><p class="notice">${icon('info-circle')}${boundary}</p><div id="plans" class="plan-grid ${audience === 'business' ? 'business' : ''}" aria-live="polite"></div><section class="credits-entry"><div>${icon('wallet2')}<div><h2>${t('按需加购 Sage Credits','Buy additional Sage Credits')}</h2><p>${t('每笔购买独立有效 12 个月，不改变订阅周期','Each purchase lasts 12 months and does not change your subscription term.')}</p></div></div><a class="button" href="${page('billing')}#credits">${t('了解加购','Explore add-ons')}</a></section>${faqs()}`);
     for (const button of document.querySelectorAll('[data-audience]')) button.onclick = () => { audience = button.dataset.audience; history.replaceState(null, '', selectionURL('pricing')); pricing(); document.querySelector(`[data-audience="${audience}"]`).focus(); };
     for (const button of document.querySelectorAll('[data-cycle]')) button.onclick = () => { cycle = button.dataset.cycle; history.replaceState(null, '', selectionURL('pricing')); pricing(); document.querySelector(`[data-cycle="${cycle}"]`).focus(); };
     const descriptions = {
@@ -270,13 +288,12 @@
         notice.replaceChildren(document.createTextNode(t('已批准方案可获取报价并创建订单。创建订单不会扣款，支付与续费授权尚未接通。其他方案仍为参考信息。','Approved plans support quotes and order creation, without charging you. Payment and renewal authorization are not connected. Other plans remain reference information.')));
       }
     }
-    const subscriptionStatus = document.querySelector('#pricing-subscription-status');
     if (session?.authenticated && activeAccount() && !sessionBusy) {
-      const names = {pro:'Pro',pro_plus:'Pro+',ultra:'Ultra',teams:'Teams',enterprise:'Enterprise'};
       const records = pricingSubscriptions || [];
       const paid = item => item.prepaid_through !== null && Date.parse(item.prepaid_through) > Date.now();
       const protectedRecords = records.filter(item=>paid(item) || item.auto_renew || item.cancellation_state === 'processing');
       const unknownState = pricingSubscriptionState !== 'ready';
+      document.querySelector('.pricing-heading').dataset.subscriptionState = pricingSubscriptionState;
       for (const link of document.querySelectorAll('[data-plan-link]')) if (!link.dataset.purchaseProduct) link.textContent = t('查看方案','Review plan');
       if (unknownState || protectedRecords.length) {
         for (const link of document.querySelectorAll('[data-plan-link]')) {
@@ -287,30 +304,21 @@
           delete link.dataset.purchaseProduct;
         }
       }
-      if (pricingSubscriptionState === 'loading') {
-        subscriptionStatus.innerHTML = `<p>${t('正在确认当前账户的订阅，请稍候…','Checking this account’s subscriptions…')}</p>`;
-      } else if (pricingSubscriptionState !== 'ready') {
-        subscriptionStatus.innerHTML = `<p class="error" role="status">${t('当前订阅读取失败，状态未知。不能据此判断没有订阅，请先重新查询或管理原订阅。','Subscription status could not be loaded and is unknown. This does not mean you have no subscription. Retry or manage your existing subscription.')}</p><button type="button" class="button" id="pricing-subscription-retry">${t('重新查询订阅','Retry subscription status')}</button><a class="text-link" href="${page('billing')}#subscription">${t('管理订阅','Manage subscriptions')}</a>`;
-        subscriptionStatus.querySelector('button').onclick = loadPurchaseCatalog;
-      } else {
-        subscriptionStatus.dataset.ready = 'true';
-        const status = {active:t('生效中','Active'),scheduled:t('已付，待生效','Paid, scheduled'),expired:t('已到期','Expired')};
-        const renewal = item=>item.cancellation_state === 'processing' ? t('取消处理中，尚未确认完成','Cancellation processing; not yet confirmed') : item.cancellation_state === 'completed' ? t('自动续费已取消','Automatic renewal cancelled') : item.auto_renew ? t('自动续费已开启','Automatic renewal on') : t('自动续费未开启','Automatic renewal off');
-        const note = protectedRecords.length ? t('请先在订阅管理核对已付服务和续费状态，不要重复新购。此处不直接升档或切换周期。','First check paid service and renewal status in subscription management. Do not purchase again. This page does not upgrade plans or switch billing cycles.') : t('新购资格仍以服务端正式报价为准。存在未结订单或未完成商品审批时不能新购；请在账单管理核对原订单。','New-purchase eligibility still depends on the server quote. An unsettled order or incomplete product approval can prevent a purchase. Check original orders in Billing.');
-        subscriptionStatus.innerHTML = `<h2>${t('当前账户的订阅','Subscriptions for this account')}</h2>` + (records.length ? `<ul class="record-list">${records.map(item=>`<li><strong>Sage ${escape(names[item.plan_code] || item.plan_code)} · ${item.billing_cycle === 'annual' ? t('连续包年','Annual renewal') : t('连续包月','Monthly renewal')}</strong><span>${status[item.status]} · ${renewal(item)}</span><small>${t('已付服务截止','Paid service through')} ${item.prepaid_through === null ? unknown() : dateLabel(item.prepaid_through)}</small></li>`).join('')}</ul>` : `<p>${t('未查询到当前账户的订阅记录。','No subscription records were returned for this account.')}</p>`) + `<p class="checkout-note">${note}</p><a class="button" href="${page('billing')}#subscription">${t('管理订阅与账单','Manage subscriptions and billing')}</a>`;
-      }
-    } else subscriptionStatus.remove();
+    }
   }
 
   async function checkout() {
     const params = new URLSearchParams(location.search), code = params.get('plan') ?? 'pro', period = params.get('cycle') ?? 'monthly';
     if (params.has('product') || params.has('quote')) return purchaseCheckout(params);
+    const run = ++checkoutRun;
     if (session?.authenticated && activeAccount()) {
       try {
         const data = await api('/api/billing/purchase-catalog');
+        if (run !== checkoutRun) return;
         const product = data.account_id === session.active_account_id && Array.isArray(data.items) ? data.items.find(item=>item.kind === 'subscription' && item.code === code && item.billing_cycle === period && item.quote_available === true) : null;
         if (product) { params.set('product',product.id); return purchaseCheckout(params); }
       } catch (_) { /* Reference-only checkout remains explicitly unavailable. */ }
+      if (run !== checkoutRun) return;
     }
     const plan = catalog.plans.find(p => p.code === code && p.code !== 'trial');
     if (!plan || !['monthly','annual'].includes(period)) return fail(t('方案信息无效，请返回价格页重新选择。','Invalid plan details. Return to Pricing and choose a plan.'));
@@ -716,7 +724,7 @@
     policies['credits-ledger'] = t('这里展示实际记录的额度动作，不是当前余额或人民币账单。预占不代表消耗，释放预占不代表退款；到期余额请在 Sage Credits 查看。','These are recorded credit movements, not current balances or a currency bill. Reservations are not consumption and releases are not refunds. Check Sage Credits for expiring balances.');
     policies['organization-history'] = t('只读展示已记录的席位分配和成员共享上限变更，不代表当前配置。操作人标识已脱敏；缺失的历史版本显示未知，不视为不限制。此处不会修改成员、席位或额度。','This is a read-only record of seat assignments and member shared-limit changes, not the current configuration. Actor identifiers are masked. Missing historical versions are unknown, not unlimited. This page does not change members, seats or Credits.');
     document.title = t('我的账单 · Sage','My bills · Sage');
-    shell(`<div class="account-layout billing-center"><aside class="billing-center-sidebar"><nav class="account-menu" aria-label="${t('个人设置导航','Personal settings navigation')}"><a href="${page('profile')}">${icon('person')}${t('个人信息','Personal information')}</a><a href="${page('profile')}#usage">${icon('bar-chart')}${t('用量明细','Usage details')}</a><a href="${page('billing')}" aria-current="page">${icon('receipt')}${t('我的账单','My bills')}</a><a href="${page('profile')}#organization">${icon('people')}${t('企业管理','Business management')}</a><a href="${page('profile')}#security">${icon('shield-lock')}${t('安全设置','Security')}</a><a href="${page('profile')}#api-keys">${icon('lock')}${t('API Key','API keys')}</a><a href="${page('profile')}#runs">${icon('list-check')}${t('运行记录','Runs')}</a><a href="${page('profile')}#review">${icon('clipboard-check')}${t('待验收与申诉','Acceptance & appeals')}</a></nav><details class="billing-management" ${selected !== 'overview' ? 'open' : ''}><summary>${t('账务管理','Billing management')}</summary><nav class="account-menu" aria-label="${t('账务管理导航','Billing management navigation')}">${Object.entries(sections).filter(([key]) => !['overview','organization','notifications','my-usage'].includes(key)).map(([key,label]) => `<a href="#${key}" ${selected === key ? 'aria-current="page"' : ''}>${icon(icons[key])}${label}</a>`).join('')}</nav></details></aside><section class="panel billing-center-content" aria-labelledby="account-section-title"><h1 id="account-section-title">${sections[selected]}</h1><div id="account-live" aria-live="polite"></div>${selected !== 'overview' ? `<div class="policy-block"><h3>${t('使用与办理说明','How it works')}</h3><p>${policies[selected]}</p>${selected === 'procurement' ? `<a class="button" href="${page('enterprise')}#contact">${t('查看企业服务与采购说明','View enterprise services and procurement')}</a>` : ''}</div>` : ''}${selected === 'credits' ? `<section id="credit-packs" aria-live="polite"></section>` : ''}</section></div>`);
+    shell(`<div class="account-layout billing-center"><aside class="billing-center-sidebar"><nav class="account-menu" aria-label="${t('个人设置导航','Personal settings navigation')}"><a href="${page('profile')}">${icon('person')}${t('个人信息','Personal information')}</a><a href="${page('profile')}#usage">${icon('file-earmark-text')}${t('用量明细','Usage details')}</a><a href="${page('billing')}" aria-current="page">${icon('credit-card')}${t('我的账单','My bills')}</a><a href="${page('profile')}#organization">${icon('people')}${t('企业管理','Business management')}</a><a href="${page('profile')}#security">${icon('shield-lock')}${t('安全设置','Security')}</a><a href="${page('profile')}#api-keys">${icon('lock')}${t('API Key','API keys')}</a><a href="${page('profile')}#runs">${icon('list-check')}${t('运行记录','Runs')}</a><a href="${page('profile')}#review">${icon('clipboard-check')}${t('待验收与申诉','Acceptance & appeals')}</a></nav><details class="billing-management" ${selected !== 'overview' ? 'open' : ''}><summary>${t('账务管理','Billing management')}</summary><nav class="account-menu" aria-label="${t('账务管理导航','Billing management navigation')}">${Object.entries(sections).filter(([key]) => !['overview','organization','notifications','my-usage'].includes(key)).map(([key,label]) => `<a href="#${key}" ${selected === key ? 'aria-current="page"' : ''}>${icon(icons[key])}${label}</a>`).join('')}</nav></details></aside><section class="panel billing-center-content" aria-labelledby="account-section-title"><h1 id="account-section-title">${sections[selected]}</h1><div id="account-live" aria-live="polite"></div>${selected !== 'overview' ? `<div class="policy-block"><h3>${t('使用与办理说明','How it works')}</h3><p>${policies[selected]}</p>${selected === 'procurement' ? `<a class="button" href="${page('enterprise')}#contact">${t('查看企业服务与采购说明','View enterprise services and procurement')}</a>` : ''}</div>` : ''}${selected === 'credits' ? `<section id="credit-packs" aria-live="polite"></section>` : ''}</section></div>`);
     const target = document.querySelector('#account-live');
     if (!session?.authenticated || sessionBusy || !activeAccount()) {
       const reason = sessionBusy || sessionState === 'loading' ? t('正在确认账户，请稍候…','Confirming your account…') : sessionState === 'signed-out' ? t('登录后查看当前账户的数据。','Sign in to view your account data.') : accountUnavailable;
@@ -738,6 +746,82 @@
     return ({pending_payment:t('待付款','Awaiting payment'),paid_pending_entitlement:t('已付款，权益处理中','Paid; benefits processing'),fulfilled:t('已交付','Fulfilled'),not_started:t('尚未开始','Not started'),received:t('已接收，待跟进','Received; awaiting follow-up'),pending:t('待处理','Pending'),created:t('已创建','Created'),paid:t('已确认支付','Payment confirmed'),completed:t('已完成','Completed'),failed:t('失败','Failed'),cancelled:t('已取消','Cancelled'),expired:t('已过期','Expired'),processing:t('处理中','Processing'),active:t('生效中','Active'),delivered:t('已交付','Delivered'),unavailable:t('暂不可用','Unavailable'),refunded:t('已退款','Refunded'),partially_refunded:t('部分退款','Partially refunded')})[value] || unknown();
   }
   function emptyText(text) { return `<p class="account-empty">${text}</p>`; }
+  const moreLabel = () => `${t('显示更多','Show more')}<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>`;
+  const moreMarkup = name => `<div class="list-more"><button type="button" class="list-more__button" data-${name}-more>${moreLabel()}</button><p role="status"></p></div>`;
+  const focusableSelector = 'a[href],button:not([disabled]),summary,input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  function appendRows(list, html) {
+    const count = list.children.length;
+    list.insertAdjacentHTML('beforeend', html);
+    return list.children[count] || null;
+  }
+  const LIST_STEP = 20;
+  // Shows LIST_STEP rows at a time. Server pages hold more rows than that, so
+  // rows already loaded are revealed before `fetchPage(offset)` is called;
+  // it must apply the same validation as the first page and resolve {items, next}.
+  // `seen` holds the id of every loaded row: offsets shift when new records
+  // arrive, so an overlapping page must not repeat a row. Returns a function
+  // that re-applies the window after the caller re-renders its rows.
+  function wireMore(scope, name, {next, seen, latest, fetchPage, append, rows}) {
+    const box = scope.querySelector(`[data-${name}-more]`)?.closest('.list-more');
+    if (!box) return () => {};
+    const button = box.querySelector('button'), note = box.querySelector('[role="status"]');
+    let offset = next, limit = LIST_STEP, done = null;
+    const all = () => [...(rows() || [])].filter(row => !row.matches('.billing-orders-empty-row'));
+    const sync = () => {
+      const list = all();
+      list.forEach((row, index) => { row.hidden = index >= limit; });
+      const more = list.length > limit || offset !== null;
+      box.hidden = !more;
+      if (!more && list.length > LIST_STEP) {
+        if (!done) { done = document.createElement('p'); done.className = 'list-more__done'; done.tabIndex = -1; box.after(done); }
+        done.textContent = t(`已显示全部 ${list.length} 条`, `All ${list.length} shown`); done.hidden = false;
+      } else if (done) done.hidden = true;
+      return list;
+    };
+    const focusFrom = first => {
+      const control = first && (first.matches(focusableSelector) ? first : first.querySelector(focusableSelector));
+      if (control) return control;
+      if (!box.hidden) return button;
+      if (done && !done.hidden) return done;
+      // A list of 20 rows or fewer ends with neither a button nor done text;
+      // focus the new row so focus is not lost with the hidden button.
+      if (first) first.tabIndex = -1;
+      return first;
+    };
+    sync();
+    button.addEventListener('click', async () => {
+      if (button.disabled || !latest()) return;
+      const shown = all();
+      if (shown.length > limit) {
+        const first = shown[limit]; limit += LIST_STEP; note.textContent = ''; sync();
+        focusFrom(first)?.focus();
+        return;
+      }
+      if (offset === null) return;
+      button.disabled = true; button.textContent = t('正在读取…','Loading…'); note.textContent = '';
+      const untouched = () => [null, document.body, button].includes(document.activeElement);
+      let result;
+      try { result = await fetchPage(offset); }
+      catch (_) {
+        if (!latest() || !box.isConnected) return;
+        const refocus = untouched();
+        button.disabled = false; button.innerHTML = moreLabel(); note.textContent = t('没能读取更多，请重试。','Could not load more. Try again.');
+        if (refocus) button.focus();
+        return;
+      }
+      if (!latest() || !box.isConnected) return;
+      const refocus = untouched();
+      const fresh = result.items.filter(item => !seen.has(item.id));
+      for (const item of fresh) seen.add(item.id);
+      offset = result.next;
+      const first = fresh.length ? append(fresh) : null;
+      limit = shown.length + LIST_STEP;
+      button.disabled = false; button.innerHTML = moreLabel();
+      sync();
+      if (refocus) focusFrom(first)?.focus();
+    });
+    return sync;
+  }
   function unavailableModule() { return emptyText(t('此服务尚未接入，数据暂不可查询。','This service is not connected; its records are unavailable.')); }
   async function loadAccountSection(selected, target, version, expectedAccount) {
     const current = () => version === accountVersion && session?.active_account_id === expectedAccount && target.isConnected;
@@ -776,7 +860,7 @@
             summary.querySelector('[data-plan-retry]').onclick = readPlan;
           }
         };
-        await Promise.all([readPlan(),renderOrders(target.querySelector('#billing-overview-orders'), '', current, expectedAccount, version, 0, true)]);
+        await Promise.all([readPlan(),renderOrders(target.querySelector('#billing-overview-orders'), '', current, expectedAccount, version, true)]);
         return;
       } else if (selected === 'credits') {
         const balances = [['available',t('可用','Available')],['reserved',t('任务预占','Reserved')],['frozen',t('退款冻结','Frozen')],['consumed',t('已消耗','Consumed')],['expired',t('已过期','Expired')],['refunded',t('已退款核销','Refunded credits')]];
@@ -839,7 +923,7 @@
     }
   }
 
-  async function renderCreditTransactions(target, current, accountId, offset = 0) {
+  async function renderCreditTransactions(target, current, accountId) {
     const request = Symbol(); target.creditHistoryRequest = request;
     const latest = () => current() && target.creditHistoryRequest === request;
     target.innerHTML = emptyText(t('正在读取额度流水…','Loading Credits history…'));
@@ -854,9 +938,8 @@
       unknown:[t('未知额度动作','Unknown Credits movement'),t('动作类型未能确认，不显示消耗数量或成功结果。请重新读取或联系支持。','The movement type is unconfirmed. No consumption quantity or success result is shown. Retry or contact support.')]
     };
     const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
-    try {
+    const fetchPage = async offset => {
       const data = await api(`/api/billing/credits/transactions?offset=${offset}`);
-      if (!latest()) return;
       if (data.account_id !== accountId || data.offset !== offset || !Number.isSafeInteger(data.total) || data.total < 0 ||
           !Array.isArray(data.items) || data.items.length > 50 || data.items.length > data.total ||
           (data.next_offset !== null && (data.next_offset !== offset+50 || data.items.length !== 50 || data.next_offset >= data.total))) throw new Error('INVALID_CREDIT_HISTORY');
@@ -869,29 +952,35 @@
             typeof item.occurred_at !== 'string' || !Number.isFinite(Date.parse(item.occurred_at))) throw new Error('INVALID_CREDIT_HISTORY');
         seen.add(item.id);
       }
-      target.innerHTML = `<h3 class="records-title" id="credit-history-title" tabindex="-1">${t('额度变动记录','Credits movement history')}</h3>` +
-        (data.items.length ? `<ul class="record-list">${data.items.map(item=>{
+      return {items:data.items,next:data.next_offset};
+    };
+    const row = item => {
           const [title,note] = messages[item.kind], known = item.kind !== 'unknown';
           const refs = known ? `<p><small>${t('批次','Batch')} ${escape(item.batch_id)}</small></p>${item.reservation_id ? `<p><small>${t('任务记录','Task record')} ${escape(item.reservation_id)}</small></p>` : ''}${item.seat_id ? `<p><small>${t('席位','Seat')} ${escape(item.seat_id)}</small></p>` : ''}` : '';
           return `<li class="billing-notification" data-credit-entry="${escape(item.id)}" data-credit-kind="${item.kind}"><div><strong>${title}</strong>${known ? `<span class="notification-amount" data-credit-quantity>${escape(item.quantity)} Sage Credits</span>` : ''}<p>${note}</p><p><small>${t('来源','Source')} ${item.source === 'subscription' ? t('订阅额度','Subscription credits') : item.source === 'purchased' ? t('加购额度','Purchased credits') : unknown()}</small></p>${refs}<p><small>${dateLabel(item.occurred_at)}</small></p></div>${known && item.order_id ? `<a class="text-link" href="${page('billing')}?order=${encodeURIComponent(item.order_id)}#orders">${t('查看原订单','View original order')}</a>` : ''}</li>`;
-        }).join('')}</ul>` : emptyText(offset ? t('此页没有额度流水，请返回上一页。','No Credits movements on this page. Return to the previous page.') : t('暂无额度流水。实际发放、预占与结算后会在这里显示记录。','No Credits movements yet. Actual grants, reservations and settlements will appear here.'))) +
-        `<div class="organization-pagination">${offset ? `<button class="text-link" data-credit-history-prev>${t('上一页','Previous')}</button>` : ''}${data.next_offset !== null ? `<button class="text-link" data-credit-history-next>${t('下一页','Next')}</button>` : ''}<button class="text-link" data-credit-history-refresh>${t('刷新流水','Refresh history')}</button></div>`;
-      const navigate = async next => {
+    };
+    try {
+      const first = await fetchPage(0);
+      if (!latest()) return;
+      const seen = new Set(first.items.map(item=>item.id));
+      target.innerHTML = `<h3 class="records-title" id="credit-history-title" tabindex="-1">${t('额度变动记录','Credits movement history')}</h3>` +
+        (first.items.length ? `<ul class="record-list">${first.items.map(row).join('')}</ul>` : emptyText(t('暂无额度流水。实际发放、预占与结算后会在这里显示记录。','No Credits movements yet. Actual grants, reservations and settlements will appear here.'))) +
+        moreMarkup('credit-history') +
+        `<div class="organization-pagination"><button class="text-link" data-credit-history-refresh>${t('刷新流水','Refresh history')}</button></div>`;
+      wireMore(target,'credit-history',{next:first.next,seen,latest,fetchPage,rows:()=>target.querySelector(':scope > .record-list')?.children,append:items=>appendRows(target.querySelector(':scope > .record-list'),items.map(row).join(''))});
+      target.querySelector('[data-credit-history-refresh]').addEventListener('click',async()=>{
         if (!latest()) return;
-        await renderCreditTransactions(target,current,accountId,next);
+        await renderCreditTransactions(target,current,accountId);
         if (current()) target.querySelector('#credit-history-title')?.focus();
-      };
-      target.querySelector('[data-credit-history-prev]')?.addEventListener('click',()=>navigate(Math.max(0,offset-50)));
-      target.querySelector('[data-credit-history-next]')?.addEventListener('click',()=>navigate(data.next_offset));
-      target.querySelector('[data-credit-history-refresh]').addEventListener('click',()=>navigate(offset));
+      });
     } catch (error) {
       if (!latest()) return;
       target.innerHTML = `<p class="error" role="status">${requestError(error,t('额度流水读取失败，记录状态未知；这不表示没有记录。请重新读取。','Credits history could not be loaded. Its status is unknown; this does not mean there are no records. Retry the read.'))}</p><button class="button" data-credit-history-retry>${t('重新读取流水','Retry history')}</button>`;
-      target.querySelector('[data-credit-history-retry]').addEventListener('click',()=>renderCreditTransactions(target,current,accountId,offset));
+      target.querySelector('[data-credit-history-retry]').addEventListener('click',()=>renderCreditTransactions(target,current,accountId));
     }
   }
 
-  async function renderOrganizationHistory(target, current, accountId, offset = 0) {
+  async function renderOrganizationHistory(target, current, accountId) {
     const request = Symbol(); target.organizationHistoryRequest = request;
     const latest = () => current() && target.organizationHistoryRequest === request;
     target.innerHTML = emptyText(t('正在读取企业变更记录…','Loading business change history…'));
@@ -899,9 +988,8 @@
     const quantity = value => value === null || (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value));
     const member = value => value === null ? t('未分配','Unassigned') : `${t('成员','Member')} #${escape(value)}`;
     const limit = value => value === null ? t('不限制','Unlimited') : /^0+(\.0+)?$/.test(value) ? t('禁止使用共享池','Shared pool disabled') : `${escape(value)} Sage Credits`;
-    try {
+    const fetchPage = async offset => {
       const data = await api(`/api/billing/organization-history?offset=${offset}`);
-      if (!latest()) return;
       if (data.account_id !== accountId || data.offset !== offset || !Number.isSafeInteger(data.total) || data.total < 0 ||
           !Array.isArray(data.items) || data.items.length > 50 ||
           (data.next_offset !== null && (data.next_offset !== offset+50 || data.items.length !== 50)) ||
@@ -922,8 +1010,9 @@
                    !quantity(item.previous_quantity) || (!item.previous_known && item.previous_quantity !== null)) throw new Error('INVALID_SHARED_LIMIT_CHANGE');
         ids.add(item.id);
       }
-      target.innerHTML = `<h3 class="records-title" id="organization-history-title" tabindex="-1">${t('企业成员与名额历史','Business member and seat history')}</h3>` +
-        (data.items.length ? `<ul class="record-list">${data.items.map(item=>{
+      return {items:data.items,next:data.next_offset};
+    };
+    const row = item => {
           if(item.type==='member_role'){const role=value=>value==='billing_admin'?t('企业管理员','Business administrator'):t('普通员工','Employee');return `<li class="billing-notification" data-organization-change="${escape(item.id)}"><div><strong>${t('成员','Member')} #${item.membership_id} · ${t('管理员权限变更','Administrator permission change')}</strong><p>${t('变更前','Before')}：${role(item.before_role)}<br>${t('变更后','After')}：${role(item.after_role)}</p><small>${t('版本','Version')} ${item.before_version} → ${item.version} · ${dateLabel(item.created_at)}</small><p>${t('操作人','Changed by')}：${escape(item.actor_masked_identifier||unknown())}</p></div></li>`;}
           if(item.type==='member_removal')return `<li class="billing-notification" data-organization-change="${escape(item.id)}"><div><strong>${t('成员','Member')} #${item.membership_id} · ${t('企业权限已撤销','Business access revoked')}</strong><p>${item.handoff_pending?t('工作交接待处理；真实任务执行器尚未接通。','Work handoff pending; no live task executor is connected.'):t('个人账号与企业共有成果保留。','Personal account and shared business work retained.')}</p><small>${dateLabel(item.created_at)}</small><p>${t('操作人','Changed by')}：${escape(item.actor_masked_identifier||unknown())}</p></div></li>`;
           const seat = item.type === 'seat_assignment';
@@ -931,24 +1020,29 @@
           const previous = seat ? member(item.before_membership_id) : item.previous_known ? limit(item.previous_quantity) : unknown();
           const next = seat ? member(item.after_membership_id) : limit(item.quantity);
           return `<li class="billing-notification" data-organization-change="${escape(item.id)}"><div><strong>${title}</strong><p>${t('变更前','Before')}：${previous}<br>${t('变更后','After')}：${next}</p><small>${t('版本','Version')} ${seat ? `${item.before_version} → ` : ''}${item.version} · ${dateLabel(item.created_at)}</small><p>${t('操作人','Changed by')}：${escape(item.actor_masked_identifier || unknown())}</p></div></li>`;
-        }).join('')}</ul>` : emptyText(offset ? t('此页没有企业变更记录，请返回上一页。','There are no business changes on this page. Return to the previous page.') : t('暂无企业变更记录。后续已记录的席位与共享上限变更会展示在这里。','No business changes are recorded yet. Recorded seat and shared-limit changes will appear here.'))) +
-        `<div class="organization-pagination">${offset ? `<button class="text-link" data-organization-history-prev>${t('上一页','Previous')}</button>` : ''}${data.next_offset !== null ? `<button class="text-link" data-organization-history-next>${t('下一页','Next')}</button>` : ''}<button class="text-link" data-organization-history-refresh>${t('刷新记录','Refresh history')}</button><a class="text-link" href="#organization">${t('查看当前企业配置','View current business settings')}</a></div>`;
-      const navigate = async next => {
+    };
+    try {
+      const first = await fetchPage(0);
+      if (!latest()) return;
+      const seen = new Set(first.items.map(item=>item.id));
+      target.innerHTML = `<h3 class="records-title" id="organization-history-title" tabindex="-1">${t('企业成员与名额历史','Business member and seat history')}</h3>` +
+        (first.items.length ? `<ul class="record-list">${first.items.map(row).join('')}</ul>` : emptyText(t('暂无企业变更记录。后续已记录的席位与共享上限变更会展示在这里。','No business changes are recorded yet. Recorded seat and shared-limit changes will appear here.'))) +
+        moreMarkup('organization-history') +
+        `<div class="organization-pagination"><button class="text-link" data-organization-history-refresh>${t('刷新记录','Refresh history')}</button><a class="text-link" href="#organization">${t('查看当前企业配置','View current business settings')}</a></div>`;
+      wireMore(target,'organization-history',{next:first.next,seen,latest,fetchPage,rows:()=>target.querySelector(':scope > .record-list')?.children,append:items=>appendRows(target.querySelector(':scope > .record-list'),items.map(row).join(''))});
+      target.querySelector('[data-organization-history-refresh]').addEventListener('click',async()=>{
         if (!latest()) return;
-        await renderOrganizationHistory(target,current,accountId,next);
+        await renderOrganizationHistory(target,current,accountId);
         if (current()) target.querySelector('#organization-history-title')?.focus();
-      };
-      target.querySelector('[data-organization-history-prev]')?.addEventListener('click',()=>navigate(Math.max(0,offset-50)));
-      target.querySelector('[data-organization-history-next]')?.addEventListener('click',()=>navigate(data.next_offset));
-      target.querySelector('[data-organization-history-refresh]').addEventListener('click',()=>navigate(offset));
+      });
     } catch (error) {
       if (!latest()) return;
       target.innerHTML = `<p class="error" role="status">${requestError(error,t('企业变更记录读取失败，历史状态未知；这不表示没有变更。请重新读取。','Business history could not be loaded. Its status is unknown; this does not mean no changes occurred. Retry the read.'))}</p><button class="button" data-organization-history-retry>${t('重新读取记录','Retry history')}</button>`;
-      target.querySelector('[data-organization-history-retry]').addEventListener('click',()=>renderOrganizationHistory(target,current,accountId,offset));
+      target.querySelector('[data-organization-history-retry]').addEventListener('click',()=>renderOrganizationHistory(target,current,accountId));
     }
   }
 
-  async function renderNotifications(target, current, accountId, offset = 0) {
+  async function renderNotifications(target, current, accountId) {
     const request = Symbol(); target.notificationsRequest = request;
     const latest = () => current() && target.notificationsRequest === request;
     target.innerHTML = emptyText(t('正在读取账务通知…','Loading billing updates…'));
@@ -990,9 +1084,8 @@
       store_appeal_decided:[t('Sage Store 申诉已有结论','Sage Store appeal decided'),t('这个账户的一条 Sage Store 申诉已判定，结论和理由在“待验收与申诉”里查看。申诉成立退回的 credits 已计入余额，12 个月有效；此记录本身不产生扣款。','A Sage Store appeal on this account has been decided; see the decision and reasons under Acceptance & appeals. Credits returned for upheld images are already in the balance and valid for 12 months; this record creates no charge.')],
       unknown:[t('未知账务事件','Unknown billing event'),t('此事件暂无法识别，不能据此判断付款、解约或退款成功。请核对订单及订阅状态。','This event is not recognized. It does not confirm payment, cancellation or a refund. Check your orders and subscription.')]
     };
-    try {
+    const fetchPage = async offset => {
       const data = await api(`/api/billing/notifications?offset=${offset}`);
-      if (!latest()) return;
       const validId = id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
       if (data.account_id !== accountId || data.offset !== offset || !Number.isSafeInteger(data.total) || data.total < 0 ||
           !Array.isArray(data.items) || data.items.length > 50 ||
@@ -1008,8 +1101,9 @@
             (monetary ? item.currency !== 'CNY' || typeof item.amount_minor !== 'string' || !/^\d+$/.test(item.amount_minor) || (!zeroAllowed && BigInt(item.amount_minor) === 0n) : item.currency !== null || item.amount_minor !== null)) throw new Error('INVALID_NOTIFICATION');
         ids.add(item.id);
       }
-      target.innerHTML = `<h3 class="records-title" id="notifications-title" tabindex="-1">${t('账务事件记录','Billing event history')}</h3>` +
-        (data.items.length ? `<ul class="record-list">${data.items.map(item=>{
+      return {items:data.items,next:data.next_offset};
+    };
+    const row = item => {
           const [title,note] = messages[item.type];
           const link = item.type === 'unknown' ? '' : (item.type.startsWith('cancellation_') || ['renewal_reminder','renewal_notice_blocked','plan_changed','service_refund_requested','service_refund_refunded','service_refund_failed'].includes(item.type)) ? `<a class="text-link" href="#subscription">${t('查看订阅','View subscription')}</a>` :
             ['seat_assignment_changed','shared_limit_changed','member_role_changed','member_removed'].includes(item.type) ? `<a class="text-link" href="#organization-history">${t('查看企业变更记录','View organization history')}</a>` :
@@ -1020,31 +1114,35 @@
             item.type === 'store_appeal_decided' ? `<a class="text-link" href="${page('profile')}#review">${t('查看申诉','View appeals')}</a>` :
             item.order_id ? `<a class="text-link" href="${page('billing')}?${new URLSearchParams({order:item.order_id})}#orders">${t('查看订单','View order')}</a>` : '';
           return `<li class="billing-notification"><div><strong>${title}</strong>${item.amount_minor === null ? '' : `<span class="notification-amount">${money(item.amount_minor,true)}</span>`}<p>${note}</p><small>${dateLabel(item.occurred_at)}</small></div>${link}</li>`;
-        }).join('')}</ul>` : emptyText(offset ? t('此页没有通知，请返回上一页。','There are no updates on this page. Return to the previous page.') : t('暂无账务通知。后续已确认的付款、解约及退款事件会保留在这里。','No billing updates yet. Confirmed payments, cancellations and refund events will be recorded here.'))) +
-        `<div class="organization-pagination">${offset ? `<button class="text-link" data-notifications-prev>${t('上一页','Previous')}</button>` : ''}${data.next_offset !== null ? `<button class="text-link" data-notifications-next>${t('下一页','Next')}</button>` : ''}<button class="text-link" data-notifications-refresh>${t('刷新通知','Refresh updates')}</button></div>`;
-      const navigate = async next => {
+    };
+    try {
+      const first = await fetchPage(0);
+      if (!latest()) return;
+      const seen = new Set(first.items.map(item=>item.id));
+      target.innerHTML = `<h3 class="records-title" id="notifications-title" tabindex="-1">${t('账务事件记录','Billing event history')}</h3>` +
+        (first.items.length ? `<ul class="record-list">${first.items.map(row).join('')}</ul>` : emptyText(t('暂无账务通知。后续已确认的付款、解约及退款事件会保留在这里。','No billing updates yet. Confirmed payments, cancellations and refund events will be recorded here.'))) +
+        moreMarkup('notifications') +
+        `<div class="organization-pagination"><button class="text-link" data-notifications-refresh>${t('刷新通知','Refresh updates')}</button></div>`;
+      wireMore(target,'notifications',{next:first.next,seen,latest,fetchPage,rows:()=>target.querySelector(':scope > .record-list')?.children,append:items=>appendRows(target.querySelector(':scope > .record-list'),items.map(row).join(''))});
+      target.querySelector('[data-notifications-refresh]').addEventListener('click',async()=>{
         if (!latest()) return;
-        await renderNotifications(target,current,accountId,next);
+        await renderNotifications(target,current,accountId);
         if (current()) target.querySelector('#notifications-title')?.focus();
-      };
-      target.querySelector('[data-notifications-prev]')?.addEventListener('click',()=>navigate(Math.max(0,offset-50)));
-      target.querySelector('[data-notifications-next]')?.addEventListener('click',()=>navigate(data.next_offset));
-      target.querySelector('[data-notifications-refresh]').addEventListener('click',()=>navigate(offset));
+      });
     } catch (error) {
       if (!latest()) return;
       target.innerHTML = `<p class="error" role="status">${requestError(error,t('通知读取失败，记录状态未知；这不表示没有账务事件。请重新读取。','Updates could not be loaded. Their status is unknown; this does not mean there are no billing events. Retry the read.'))}</p><button class="button" data-notifications-retry>${t('重新读取通知','Retry updates')}</button>`;
-      target.querySelector('[data-notifications-retry]').addEventListener('click',()=>renderNotifications(target,current,accountId,offset));
+      target.querySelector('[data-notifications-retry]').addEventListener('click',()=>renderNotifications(target,current,accountId));
     }
   }
 
-  async function renderOrders(target, prefix, current, accountId, version, offset = 0, overview = false) {
+  async function renderOrders(target, prefix, current, accountId, version, overview = false) {
     const request = Symbol(); target.ordersRequest = request;
     const latest = () => current() && target.ordersRequest === request;
     target.innerHTML = prefix + emptyText(t('正在读取订单…','Loading orders…'));
-    try {
+    const validId = id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    const fetchPage = async offset => {
       const data = await api(`/api/billing/orders?offset=${offset}`);
-      if (!latest()) return;
-      const validId = id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
       if (data.account_id !== accountId || !Array.isArray(data.items) || data.items.length > 50 ||
           (data.next_offset !== null && (!Number.isSafeInteger(data.next_offset) || data.next_offset !== offset + 50 || data.items.length !== 50))) throw new Error('INVALID_ORDERS');
       const ids = new Set();
@@ -1055,64 +1153,106 @@
             !Number.isFinite(Date.parse(item.created_at))) throw new Error('INVALID_ORDERS');
         ids.add(item.id);
       }
+      return {items:data.items,next:data.next_offset};
+    };
+    try {
+      const first = await fetchPage(0);
+      if (!latest()) return;
+      const orders = [...first.items], seen = new Set(orders.map(order => order.id));
       const kind = order => ['subscription','credits'].includes(order.snapshot?.kind) ? order.snapshot.kind : 'unknown';
       const kindLabel = value => ({subscription:t('订阅','Subscription'),credits:t('资源包','Credit pack'),unknown:unknown()})[value];
-      const products = [...new Set(data.items.map(order => order.plan_code || ''))].filter(Boolean);
-      const kinds = [...new Set(data.items.map(kind))];
-      const table = `<div class="billing-orders-table-wrap"><table class="billing-orders-table"><thead><tr><th scope="col">${t('日期','Date')}</th><th scope="col">${t('金额','Amount')}</th><th scope="col">${t('状态','Status')}</th><th scope="col"><label>${t('商品','Product')}<select data-order-product aria-label="${t('筛选当前页商品','Filter products on this page')}"><option value="">${t('全部','All')}</option>${products.map(value => `<option value="${escape(value)}">${escape(value)}</option>`).join('')}</select></label></th><th scope="col"><label>${t('订单类型','Order type')}<select data-order-kind aria-label="${t('筛选当前页订单类型','Filter order types on this page')}"><option value="">${t('全部','All')}</option>${kinds.map(value => `<option value="${value}">${kindLabel(value)}</option>`).join('')}</select></label></th><th scope="col"><span class="sr-only">${t('操作','Actions')}</span></th></tr></thead><tbody></tbody></table></div><p class="billing-filter-scope">${t('筛选范围：当前页订单','Filters apply to orders on the current page')}</p>`;
-      target.innerHTML = prefix + `<h3 class="records-title" id="orders-list-title" tabindex="-1">${overview ? t('订单','Orders') : t('付款与订单记录','Payments and orders')}</h3>` + (overview ? table : data.items.length ? `<ul class="record-list">${data.items.map(order => `<li><span>${escape(order.plan_code || t('订单','Order'))}</span><strong>${money(order.amount_minor, true)}</strong><span>${statusLabel(order.status)}</span><small>${dateLabel(order.created_at)}</small><button class="text-link" data-order="${escape(order.id)}">${t('查看详情','View details')}</button></li>`).join('')}</ul>` : emptyText(offset ? t('此页没有订单记录，请返回上一页。','There are no orders on this page. Return to the previous page.') : t('当前账户还没有订单。','This account has no orders.'))) + `<div class="organization-pagination">${offset ? `<button class="text-link" data-orders-prev>${t('上一页','Previous')}</button>` : ''}${data.next_offset !== null ? `<button class="text-link" data-orders-next>${t('下一页','Next')}</button>` : ''}<button class="text-link" data-orders-refresh>${t('刷新订单','Refresh orders')}</button></div><div id="order-detail" tabindex="-1"></div>`;
+      const open = button => { button.onclick = () => loadOrder(button.dataset.order,accountId,version); };
+      const listRow = order => `<li><span>${escape(order.plan_code || t('订单','Order'))}</span><strong>${money(order.amount_minor, true)}</strong><span>${statusLabel(order.status)}</span><small>${dateLabel(order.created_at)}</small><button class="text-link" data-order="${escape(order.id)}">${t('查看详情','View details')}</button></li>`;
+      const table = `<div class="billing-orders-table-wrap"><table class="billing-orders-table"><thead><tr><th scope="col">${t('日期','Date')}</th><th scope="col">${t('金额','Amount')}</th><th scope="col">${t('状态','Status')}</th><th scope="col"><label>${t('商品','Product')}<select data-order-product aria-label="${t('筛选已显示订单的商品','Filter products in the orders shown')}"><option value="">${t('全部','All')}</option></select></label></th><th scope="col"><label>${t('订单类型','Order type')}<select data-order-kind aria-label="${t('筛选已显示订单的类型','Filter order types in the orders shown')}"><option value="">${t('全部','All')}</option></select></label></th><th scope="col"><span class="sr-only">${t('操作','Actions')}</span></th></tr></thead><tbody></tbody></table></div><p class="billing-filter-scope">${t('筛选范围：已显示的订单','Filters apply to the orders shown')}</p>`;
+      target.innerHTML = prefix + `<h3 class="records-title" id="orders-list-title" tabindex="-1">${overview ? t('订单','Orders') : t('付款与订单记录','Payments and orders')}</h3>` + (overview ? table : orders.length ? `<ul class="record-list">${orders.map(listRow).join('')}</ul>` : emptyText(t('当前账户还没有订单。','This account has no orders.'))) + moreMarkup('orders') + `<div class="organization-pagination"><button class="text-link" data-orders-refresh>${t('刷新订单','Refresh orders')}</button></div><div id="order-detail" tabindex="-1"></div>`;
+      let append;
       if (overview) {
-        const rows = () => {
-          const product = target.querySelector('[data-order-product]').value, type = target.querySelector('[data-order-kind]').value;
-          const items = data.items.filter(order => (!product || order.plan_code === product) && (!type || kind(order) === type));
-          target.querySelector('tbody').innerHTML = items.length ? items.map(order => `<tr><td>${dateLabel(order.created_at)}</td><td>${money(order.amount_minor,true)}</td><td>${statusLabel(order.status)}</td><td>${escape(order.plan_code || unknown())}</td><td>${kindLabel(kind(order))}</td><td><button type="button" class="text-link" data-order="${escape(order.id)}">${t('查看详情','View details')}</button></td></tr>`).join('') : `<tr><td colspan="6" class="billing-orders-empty">${data.items.length ? t('没有符合筛选条件的订单。','No orders match these filters.') : t('未找到账单。','No bills found.')}</td></tr>`;
-          for (const button of target.querySelectorAll('[data-order]')) button.onclick = () => loadOrder(button.dataset.order,accountId,version);
+        const productSelect = target.querySelector('[data-order-product]'), kindSelect = target.querySelector('[data-order-kind]');
+        // Options cover every loaded order; the current choice survives each rebuild.
+        const options = (select, values, label) => {
+          const chosen = select.value;
+          select.innerHTML = `<option value="">${t('全部','All')}</option>${values.map(value => `<option value="${escape(value)}">${escape(label(value))}</option>`).join('')}`;
+          select.value = values.includes(chosen) ? chosen : '';
         };
-        target.querySelectorAll('select').forEach(select => select.onchange = rows);
-        rows();
+        const rebuildOptions = () => {
+          options(productSelect, [...new Set(orders.map(order => order.plan_code || ''))].filter(Boolean), value => value);
+          options(kindSelect, [...new Set(orders.map(kind))], kindLabel);
+        };
+        const rows = () => {
+          const product = productSelect.value, type = kindSelect.value;
+          const items = orders.filter(order => (!product || order.plan_code === product) && (!type || kind(order) === type));
+          target.querySelector('tbody').innerHTML = items.length ? items.map(order => `<tr><td>${dateLabel(order.created_at)}</td><td>${money(order.amount_minor,true)}</td><td>${statusLabel(order.status)}</td><td>${escape(order.plan_code || unknown())}</td><td>${kindLabel(kind(order))}</td><td><button type="button" class="text-link" data-order="${escape(order.id)}">${t('查看详情','View details')}</button></td></tr>`).join('') : `<tr class="billing-orders-empty-row"><td colspan="6" class="billing-orders-empty">${orders.length ? t('没有符合筛选条件的订单。','No orders match these filters.') : t('未找到账单。','No bills found.')}</td></tr>`;
+          target.querySelectorAll('tbody [data-order]').forEach(open);
+        };
+        productSelect.onchange = kindSelect.onchange = rows;
+        rebuildOptions(); rows();
+        append = items => {
+          orders.push(...items); rebuildOptions(); rows();
+          // A new order hidden by the active filters has no row to focus.
+          for (const order of items) { const button = target.querySelector(`tbody [data-order="${order.id}"]`); if (button) return button.closest('tr'); }
+          return null;
+        };
+      } else {
+        target.querySelectorAll('[data-order]').forEach(open);
+        append = items => {
+          orders.push(...items);
+          const list = target.querySelector(':scope > .record-list'), firstRow = appendRows(list, items.map(listRow).join(''));
+          for (const order of items) { const button = list.querySelector(`[data-order="${order.id}"]`); if (button) open(button); }
+          return firstRow;
+        };
       }
-      const navigate = async next => {
+      const syncMore = wireMore(target,'orders',{next:first.next,seen,latest,fetchPage,append,rows:()=>overview?target.querySelectorAll('tbody tr'):target.querySelector(':scope > .record-list')?.children});
+      if (overview) target.querySelectorAll('[data-order-product],[data-order-kind]').forEach(select => select.addEventListener('change', syncMore));
+      target.querySelector('[data-orders-refresh]').addEventListener('click', async () => {
         if (!latest()) return;
-        await renderOrders(target, prefix, current, accountId, version, next, overview);
+        await renderOrders(target, prefix, current, accountId, version, overview);
         if (current()) target.querySelector('#orders-list-title')?.focus();
-      };
-      target.querySelector('[data-orders-prev]')?.addEventListener('click', () => navigate(Math.max(0,offset-50)));
-      target.querySelector('[data-orders-next]')?.addEventListener('click', () => navigate(data.next_offset));
-      target.querySelector('[data-orders-refresh]').addEventListener('click', () => navigate(offset));
-      for (const button of target.querySelectorAll('[data-order]')) button.addEventListener('click', () => loadOrder(button.dataset.order,accountId,version));
+      });
       const requestedOrder = initial.get('order');
       // The requested owned order may be older than the first page. The detail
       // endpoint, not membership in a truncated list, verifies its ownership.
-      if (offset === 0 && validId(requestedOrder)) await loadOrder(requestedOrder,accountId,version);
+      if (validId(requestedOrder)) await loadOrder(requestedOrder,accountId,version);
     } catch (error) {
       if (!latest()) return;
       target.innerHTML = prefix + `<p class="error" role="status">${requestError(error,t('订单记录读取失败，当前状态未知。请重新查询，不要重复付款。','Orders could not be loaded. Their status is unknown. Retry the read; do not pay again.'))}</p><button class="button" data-orders-retry>${t('重新读取订单','Retry orders')}</button>`;
-      target.querySelector('[data-orders-retry]').addEventListener('click', () => renderOrders(target,prefix,current,accountId,version,offset,overview));
+      target.querySelector('[data-orders-retry]').addEventListener('click', () => renderOrders(target,prefix,current,accountId,version,overview));
     }
   }
-
-  async function renderOrganization(target, prefix, current, accountId, offset = 0) {
+  async function renderOrganization(target, prefix, current, accountId) {
     const request = Symbol();
     target.organizationRequest = request;
+    const latest = () => current() && target.organizationRequest === request;
     target.innerHTML = prefix + emptyText(t('正在读取成员与席位…','Loading members and seats…'));
-    try {
+    const fetchPage = async offset => {
       const data = await api(`/api/billing/organization?offset=${offset}`);
-      if (!current() || target.organizationRequest !== request) return;
       if (data.account_id !== accountId || !Array.isArray(data.members) || !Number.isInteger(data.total_members) || !Number.isInteger(data.seat_count) || !Number.isInteger(data.assigned_seats)) throw new Error('INVALID_ORGANIZATION');
       for (const item of data.members) {
         if (!Number.isInteger(item.id) || typeof item.masked_identifier !== 'string') throw new Error('INVALID_MEMBER');
         for (const key of ['shared_limit','shared_used','shared_reserved']) if (item[key] !== null && (typeof item[key] !== 'string' || !/^\d+(\.\d+)?$/.test(item[key]))) throw new Error('INVALID_USAGE');
       }
+      // Removal is offered only when the page that returned the member grants it.
+      for (const item of data.members) item.removalOffered = data.capabilities?.member_removal===true&&item.can_remove===true&&item.active&&item.role!=='owner';
+      return {data,items:data.members,next:Number.isInteger(data.next_offset) && data.next_offset > offset ? data.next_offset : null};
+    };
+    try {
+      const first = await fetchPage(0);
+      if (!latest()) return;
+      const data = first.data, seen = new Set(), members = data.members.filter(item => !seen.has(item.id) && seen.add(item.id));
       const quantity = value => value === null ? '—' : `${escape(value)} Sage Credits`;
       const roles = {owner:t('所有者','Owner'),billing_admin:t('账务管理员','Billing admin'),member:t('成员','Member')};
-      target.innerHTML = prefix + `<h3 class="records-title">${t('成员与席位','Members and seats')}</h3><dl class="account-metrics"><div><dt>${t('购买席位','Purchased seats')}</dt><dd>${data.seat_count}</dd></div><div><dt>${t('已分配','Assigned')}</dt><dd>${data.assigned_seats}</dd></div><div><dt>${t('成员总数','Total members')}</dt><dd>${data.total_members}</dd></div></dl><p class="account-context">${data.subscription_active ? `${t('当前额度周期','Current credit period')}：${dateLabel(data.period_start)} – ${dateLabel(data.period_end)}` : t('当前没有生效中的订阅，本期共享用量暂不计算；“—”不表示零。','There is no active subscription. Current-period shared usage is unavailable; “—” does not mean zero.')}</p><p class="account-context">${t('当前为只读视图，不会在此产生变更。席位分配和成员共享额度上限请在企业管理中修改。','This view is read-only and makes no changes. Change seat assignments and member shared-credit limits in Business management.')}</p>${data.members.length ? `<ul class="record-list organization-members">${data.members.map(item => `<li><strong>${escape(item.masked_identifier || `${t('成员','Member')} #${item.id}`)}</strong><span>${escape(roles[item.role] || unknown())} · ${item.active ? t('有效成员','Active member') : t('已停用','Inactive')}</span><span>${item.seat_position === null ? t('未分配席位','No seat assigned') : `${t('席位','Seat')} ${escape(item.seat_position)}`}</span><small>${t('累计使用点数','Total Credits used')}：${item.total_credits===undefined?unknown():quantity(item.total_credits)}</small><small>${t('共享已用','Shared used')}：${quantity(item.shared_used)} · ${t('共享预占','Shared reserved')}：${quantity(item.shared_reserved)}</small></li>`).join('')}</ul>` : emptyText(t('此页没有成员记录。','There are no members on this page.'))}<div class="organization-pagination">${offset > 0 ? `<button class="text-link" data-org-offset="${Math.max(0,offset-50)}">${t('上一页','Previous')}</button>` : ''}${data.next_offset !== null && Number.isInteger(data.next_offset) ? `<button class="text-link" data-org-offset="${data.next_offset}">${t('下一页','Next')}</button>` : ''}<a class="text-link" href="#credits">${t('查看 Sage Credits 批次','View Sage Credits batches')}</a></div>`;
+      target.innerHTML = prefix + `<h3 class="records-title">${t('成员与席位','Members and seats')}</h3><dl class="account-metrics"><div><dt>${t('购买席位','Purchased seats')}</dt><dd>${data.seat_count}</dd></div><div><dt>${t('已分配','Assigned')}</dt><dd>${data.assigned_seats}</dd></div><div><dt>${t('成员总数','Total members')}</dt><dd>${data.total_members}</dd></div></dl><p class="account-context">${data.subscription_active ? `${t('当前额度周期','Current credit period')}：${dateLabel(data.period_start)} – ${dateLabel(data.period_end)}` : t('当前没有生效中的订阅，本期共享用量暂不计算；“—”不表示零。','There is no active subscription. Current-period shared usage is unavailable; “—” does not mean zero.')}</p><p class="account-context">${t('当前为只读视图，不会在此产生变更。席位分配和成员共享额度上限请在企业管理中修改。','This view is read-only and makes no changes. Change seat assignments and member shared-credit limits in Business management.')}</p>${members.length || first.next !== null ? `<ul class="record-list organization-members">${members.map(item => memberRow(item)).join('')}</ul>` : emptyText(t('当前没有成员记录。','There are no member records.'))}${moreMarkup('org')}<div class="organization-pagination"><a class="text-link" href="#credits">${t('查看 Sage Credits 批次','View Sage Credits batches')}</a></div>`;
+      function memberRow(item) {
+        return `<li><strong>${escape(item.masked_identifier || `${t('成员','Member')} #${item.id}`)}</strong><span>${escape(roles[item.role] || unknown())} · ${item.active ? t('有效成员','Active member') : t('已停用','Inactive')}</span><span>${item.seat_position === null ? t('未分配席位','No seat assigned') : `${t('席位','Seat')} ${escape(item.seat_position)}`}</span><small>${t('累计使用点数','Total Credits used')}：${item.total_credits===undefined?unknown():quantity(item.total_credits)}</small><small>${t('共享已用','Shared used')}：${quantity(item.shared_used)} · ${t('共享预占','Shared reserved')}：${quantity(item.shared_reserved)}</small></li>`;
+      }
       const policy=target.querySelectorAll('.account-context')[1];
       if(policy){policy.textContent=t('Teams套餐点数按名额独享，Enterprise套餐点数由企业共享；企业加购点数共享；管理员可以给成员设置每个计费周期的共享用量上限，默认不限。名额、管理员权限和成员共享额度上限在企业管理中操作。','Teams plan Credits belong to individual seats; Enterprise plan Credits are shared. Purchased business Credits are shared; administrators can set per-member shared usage limits for each billing period, with no limit by default. Manage seats, administrator permissions and member shared-credit limits in Business management.');const manage=document.createElement('a');manage.className='button';manage.href=page('profile')+'#organization';manage.textContent=t('打开企业管理','Open Business management');manage.dataset.businessManagement='';policy.after(manage);}
-      for(const [index,item] of data.members.entries()){
-        if(data.capabilities?.member_removal===true&&item.can_remove===true&&item.active&&item.role!=='owner'){
-          const action=document.createElement('button');action.type='button';action.className='button';action.textContent=t('移除成员','Remove member');action.addEventListener('click',()=>removeMember(item,action));target.querySelectorAll('.organization-members>li')[index].append(action);
+      const list = target.querySelector('.organization-members');
+      const offerRemoval = (items, rows) => items.forEach((item,index) => {
+        if(item.removalOffered){
+          const action=document.createElement('button');action.type='button';action.className='button';action.textContent=t('移除成员','Remove member');action.addEventListener('click',()=>removeMember(item,action));rows[index].append(action);
         }
-      }
+      });
+      if (list) offerRemoval(members, [...list.children]);
       function removeMember(item,trigger){
         const dialog=document.createElement('dialog');dialog.className='member-removal-dialog';dialog.setAttribute('aria-labelledby','member-removal-title');
         dialog.innerHTML=`<h2 id="member-removal-title">${t('移除企业成员','Remove business member')}</h2><p><strong>${escape(item.masked_identifier)}</strong></p><p>${t('确认后立即撤销此成员的企业访问权限。个人账号、其他企业身份及本企业共有成果不会删除。','Confirmation immediately revokes this member’s business access. Their personal account, other memberships and shared business work are not deleted.')}</p><p>${t('席位和额度按实际记录处理。运行中工作交接将留下待办记录；真实任务执行器尚未接通，不表示任务已完成交接。','Seats and Credits follow recorded state. Active work receives a pending handoff record. The task executor is not connected; this does not confirm completed task handoff.')}</p><label><input type="checkbox" data-remove-consent> ${t('我确认立即撤销该成员的企业权限，并保留其个人账号与企业共有成果。','I confirm immediate business-access revocation while preserving their personal account and shared business work.')}</label><p data-remove-feedback role="status"></p><div class="member-removal-actions"><button type="button" class="button" data-remove-cancel>${t('取消','Cancel')}</button><button type="button" class="button primary" data-remove-confirm disabled>${t('确认移除','Confirm removal')}</button></div>`;
@@ -1124,16 +1264,20 @@
         confirm.addEventListener('click',async()=>{
           if(busy||!consent.checked)return;if(!current()||session?.active_account_id!==accountId){close();return;}busy=true;confirm.disabled=true;cancel.disabled=true;consent.disabled=true;
           try{const result=await api('/api/billing/organization/members/remove',{membership_id:item.id,request_key:key,confirm:true},session.csrf_token,{'X-Billing-Account':accountId});if(!current()){close();return;}if(result.removed!==true||result.membership_id!==item.id||typeof result.removal_id!=='string'||result.executor_connected!==false||typeof result.handoff_pending!=='boolean')throw Error('INVALID_REMOVAL');
-            close();await renderOrganization(target,prefix,current,accountId,offset);if(current()){const note=document.createElement('p');note.setAttribute('role','status');note.className='account-context';note.textContent=result.handoff_pending?t('成员企业权限已撤销。工作交接已记录为待处理，未连接真实任务执行器。','Business access revoked. Work handoff is recorded as pending; no live executor is connected.'):t('成员企业权限已撤销，个人账号与企业共有成果保留。','Business access revoked. Personal account and shared business work retained.');target.prepend(note);note.tabIndex=-1;note.focus();}
+            close();await renderOrganization(target,prefix,current,accountId);if(current()){const note=document.createElement('p');note.setAttribute('role','status');note.className='account-context';note.textContent=result.handoff_pending?t('成员企业权限已撤销。工作交接已记录为待处理，未连接真实任务执行器。','Business access revoked. Work handoff is recorded as pending; no live executor is connected.'):t('成员企业权限已撤销，个人账号与企业共有成果保留。','Business access revoked. Personal account and shared business work retained.');target.prepend(note);note.tabIndex=-1;note.focus();}
           }catch(error){if(!current()){close();return;}feedback.textContent=requestError(error,t('移除结果未能确认。请刷新成员状态，或使用本弹窗重试；不要假定停权已完成。','Removal could not be confirmed. Refresh member status or retry in this dialog; do not assume access has been revoked.'));}
           finally{busy=false;if(dialog.isConnected){confirm.disabled=!consent.checked;cancel.disabled=false;consent.disabled=false;}}
         });document.body.append(dialog);document.body.style.overflow='hidden';dialog.showModal();cancel.focus();
       }
-      for (const button of target.querySelectorAll('[data-org-offset]')) button.addEventListener('click', () => renderOrganization(target,prefix,current,accountId,Number(button.dataset.orgOffset)));
+      wireMore(target,'org',{next:first.next,seen,latest,fetchPage,rows:()=>list?.children,append:items=>{
+        const firstRow = appendRows(list, items.map(item => memberRow(item)).join(''));
+        offerRemoval(items, [...list.children].slice(-items.length));
+        return firstRow;
+      }});
     } catch (error) {
-      if (!current() || target.organizationRequest !== request) return;
+      if (!latest()) return;
       target.innerHTML = prefix + `<p class="error">${requestError(error,t('成员数据读取失败，请重试。','Members could not be loaded. Please retry.'))}</p><button class="text-link" data-org-retry>${t('重试','Retry')}</button>`;
-      target.querySelector('[data-org-retry]').addEventListener('click', () => renderOrganization(target,prefix,current,accountId,offset));
+      target.querySelector('[data-org-retry]').addEventListener('click', () => renderOrganization(target,prefix,current,accountId));
     }
   }
   async function renderInvoices(target,current,accountId,orders){
@@ -1202,19 +1346,19 @@
     }
   }
 
-  async function renderPaymentMethods(target, prefix, current, accountId, offset = 0, focusAfterRead = false) {
+  async function renderPaymentMethods(target, prefix, current, accountId, focusAfterRead = false) {
     const request = Symbol();
     target.paymentMethodsRequest = request;
+    const latest = () => current() && target.paymentMethodsRequest === request;
     target.innerHTML = prefix + emptyText(t('正在读取支付方式状态…','Loading payment-method status…'));
-    try {
+    const states = {active:t('已记录','Recorded'),removing:t('移除处理中','Removal in progress'),removed:t('已移除','Removed')};
+    const cancellation = {none:t('授权未撤销','Authorization not revoked'),processing:t('撤销处理中','Revocation in progress'),completed:t('撤销已确认','Revocation confirmed')};
+    const topupStates = {authorized:t('授权已记录','Authorization recorded'),paused:t('已暂停','Paused'),superseded:t('已被新授权替代，未确认撤销','Superseded; revocation not confirmed'),revoking:t('撤销处理中','Revocation in progress'),revoked:t('撤销已确认','Revocation confirmed')};
+    const channels = {alipay:t('支付宝','Alipay'),card:t('银行卡','Card'),wechat:t('微信支付','WeChat Pay'),google_pay:'Google Pay',apple_pay:'Apple Pay'};
+    const icons = {alipay:'alipay',card:'credit-card',wechat:'wechat',apple_pay:'apple'};
+    const validDate = value => value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)));
+    const fetchPage = async offset => {
       const data = await api(`/api/billing/payment-methods?offset=${offset}`);
-      if (!current() || target.paymentMethodsRequest !== request) return;
-      const states = {active:t('已记录','Recorded'),removing:t('移除处理中','Removal in progress'),removed:t('已移除','Removed')};
-      const cancellation = {none:t('授权未撤销','Authorization not revoked'),processing:t('撤销处理中','Revocation in progress'),completed:t('撤销已确认','Revocation confirmed')};
-      const topupStates = {authorized:t('授权已记录','Authorization recorded'),paused:t('已暂停','Paused'),superseded:t('已被新授权替代，未确认撤销','Superseded; revocation not confirmed'),revoking:t('撤销处理中','Revocation in progress'),revoked:t('撤销已确认','Revocation confirmed')};
-      const channels = {alipay:t('支付宝','Alipay'),card:t('银行卡','Card'),wechat:t('微信支付','WeChat Pay'),google_pay:'Google Pay',apple_pay:'Apple Pay'};
-      const icons = {alipay:'alipay',card:'credit-card',wechat:'wechat',apple_pay:'apple'};
-      const validDate = value => value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)));
       if (data.account_id !== accountId || !Array.isArray(data.items) || !Number.isInteger(data.total) || data.total < 0 || typeof data.has_unbound_authorizations !== 'boolean' || typeof data.can_edit !== 'boolean' || typeof data.automatic_topup_supported !== 'boolean') throw new Error('INVALID_PAYMENT_METHODS');
       const ids = new Set();
       for (const item of data.items) {
@@ -1237,25 +1381,33 @@
         }
         if (item.subscriptions.some(sub => typeof sub.id !== 'string' || !Object.hasOwn(cancellation,sub.cancellation_state)) || item.unresolved_payments.some(payment => typeof payment.id !== 'string' || typeof payment.status !== 'string')) throw new Error('INVALID_PAYMENT_METHODS');
       }
-      target.innerHTML = prefix + `<p class="account-context">${t('当前可查看状态，新增、更换与移除操作尚未开放。已记录支付方式不代表已允许扣款。','Status is available to view. Adding, replacing and removing methods are not yet available. A recorded method does not mean charges are enabled.')}</p>${data.has_unbound_authorizations ? `<p class="notice" role="status">${t('部分订阅授权尚未关联支付方式，当前列表不完整。请在订阅管理中核对，不能据此判断全部授权已解除。','Some subscription authorizations are not linked to a payment method. This list is incomplete; check subscription management before assuming all authorizations are revoked.')}</p>` : ''}${data.items.length ? data.items.map(item => `<article class="subscription-card"><header><h3>${item.channel === 'google_pay' ? '<img class="ui-icon" src="icons/google-color.png" alt="">' : icon(icons[item.channel] || 'credit-card')} ${escape(channels[item.channel] || item.channel)}</h3><span>${states[item.state]}</span></header><p class="account-context">${t('记录编号','Record ID')} · ${escape(item.id.slice(0,8))}</p>${item.state === 'removing' ? `<p>${t('已停止关联订阅的新续费扣款；授权撤销或在途交易尚待确认。已付服务不受影响。','New renewal charges for linked subscriptions have been stopped. Revocation or in-flight payments still need confirmation. Paid service is unaffected.')}</p>` : ''}${item.removal_requested_at ? `<p>${t('提交移除','Removal requested')} · ${dateLabel(item.removal_requested_at)}</p>` : ''}${item.removed_at ? `<p>${t('完成移除','Removal completed')} · ${dateLabel(item.removed_at)}</p>` : ''}<h4>${t('关联订阅','Linked subscriptions')}</h4>${item.subscriptions.length ? `<ul class="record-list">${item.subscriptions.map(sub => `<li><span>${escape(sub.id.slice(0,8))}</span><span>${cancellation[sub.cancellation_state]}</span></li>`).join('')}</ul>` : emptyText(t('没有已关联的订阅记录。','No linked subscriptions are recorded.'))}${item.unresolved_payments.length ? `<h4>${t('待核对交易','Payments requiring review')}</h4><ul class="record-list">${item.unresolved_payments.map(payment => `<li><span>${escape(payment.id.slice(0,8))}</span><span>${statusLabel(payment.status)}</span></li>`).join('')}</ul><p>${t('等待原交易查明，不会在这里重新扣款。','The original payment needs to be resolved. This page will not charge again.')}</p>` : ''}</article>`).join('') : emptyText(t('当前没有已关联的支付方式记录。','There are no linked payment-method records.'))}<div class="organization-pagination">${offset > 0 ? `<button data-method-offset="${Math.max(0,offset-50)}">${t('上一页','Previous')}</button>` : ''}${Number.isInteger(data.next_offset) && data.next_offset > offset ? `<button data-method-offset="${data.next_offset}">${t('下一页','Next')}</button>` : ''}<a class="text-link" href="#subscription">${t('查看关联订阅状态','View subscription status')}</a><button data-method-refresh>${t('刷新状态','Refresh status')}</button></div>${!data.automatic_topup_supported ? `<p class="checkout-note">${t('自动扣款尚未启用；这里只读取授权记录，不会扣款或更改授权。','Automatic charges are not enabled. This page only reads authorization records; it does not charge or change authorizations.')}</p>` : ''}`;
-      target.querySelectorAll('.subscription-card').forEach((card,index) => {
-        const topups = data.items[index].topup_authorizations;
-        card.insertAdjacentHTML('beforeend', `<h4>${t('自动充值授权','Automatic top-up authorizations')}</h4><p class="account-context">${t('以下为此支付方式关联的独立授权记录，不代表已允许自动扣款。旧授权被替代不等于已撤销。','These independent authorizations are linked to this payment method; their presence does not enable automatic charges. A superseded authorization is not necessarily revoked.')}</p>${topups.length ? `<ul class="record-list">${topups.map(authorization=>`<li data-method-topup="${escape(authorization.id)}"><strong>${t('版本','Version')} ${authorization.version}</strong><span>${topupStates[authorization.state]}</span><small>${t('记录时间','Recorded')} · ${dateLabel(authorization.created_at)}</small>${authorization.revocation_requested_at ? `<small>${t('申请撤销','Revocation requested')} · ${dateLabel(authorization.revocation_requested_at)}</small>` : ''}${authorization.revoked_at ? `<small>${t('确认撤销','Revocation confirmed')} · ${dateLabel(authorization.revoked_at)}</small>` : ''}</li>`).join('')}</ul>` : emptyText(t('此支付方式没有已关联的自动充值授权记录。','No automatic top-up authorizations are linked to this payment method.'))}`);
-        const retired = data.items[index].retired_authorizations;
-        if (!retired.length) return;
-        card.insertAdjacentHTML('beforeend', `<h4>${t('更换前的授权','Previous authorizations')}</h4><p class="account-context">${t('新支付方式生效，不代表旧授权已撤销。以下记录独立核对，不影响新授权及已付服务。','Activating a new payment method does not confirm revocation of the previous authorization. These records are checked separately without changing the new authorization or paid service.')}</p><ul class="record-list">${retired.map(change => `<li><span>${t('订阅','Subscription')} · ${escape(change.subscription_id.slice(0,8))}</span><span>${cancellation[change.state]}</span></li>`).join('')}</ul>`);
-      });
+      return {data,items:data.items,next:Number.isInteger(data.next_offset) && data.next_offset > offset ? data.next_offset : null};
+    };
+    const card = item => {
+      const topups = item.topup_authorizations, retired = item.retired_authorizations;
+      return `<article class="subscription-card"><header><h3>${item.channel === 'google_pay' ? '<img class="ui-icon" src="icons/google-color.png" alt="">' : icon(icons[item.channel] || 'credit-card')} ${escape(channels[item.channel] || item.channel)}</h3><span>${states[item.state]}</span></header><p class="account-context">${t('记录编号','Record ID')} · ${escape(item.id.slice(0,8))}</p>${item.state === 'removing' ? `<p>${t('已停止关联订阅的新续费扣款；授权撤销或在途交易尚待确认。已付服务不受影响。','New renewal charges for linked subscriptions have been stopped. Revocation or in-flight payments still need confirmation. Paid service is unaffected.')}</p>` : ''}${item.removal_requested_at ? `<p>${t('提交移除','Removal requested')} · ${dateLabel(item.removal_requested_at)}</p>` : ''}${item.removed_at ? `<p>${t('完成移除','Removal completed')} · ${dateLabel(item.removed_at)}</p>` : ''}<h4>${t('关联订阅','Linked subscriptions')}</h4>${item.subscriptions.length ? `<ul class="record-list">${item.subscriptions.map(sub => `<li><span>${escape(sub.id.slice(0,8))}</span><span>${cancellation[sub.cancellation_state]}</span></li>`).join('')}</ul>` : emptyText(t('没有已关联的订阅记录。','No linked subscriptions are recorded.'))}${item.unresolved_payments.length ? `<h4>${t('待核对交易','Payments requiring review')}</h4><ul class="record-list">${item.unresolved_payments.map(payment => `<li><span>${escape(payment.id.slice(0,8))}</span><span>${statusLabel(payment.status)}</span></li>`).join('')}</ul><p>${t('等待原交易查明，不会在这里重新扣款。','The original payment needs to be resolved. This page will not charge again.')}</p>` : ''}` + `<h4>${t('自动充值授权','Automatic top-up authorizations')}</h4><p class="account-context">${t('以下为此支付方式关联的独立授权记录，不代表已允许自动扣款。旧授权被替代不等于已撤销。','These independent authorizations are linked to this payment method; their presence does not enable automatic charges. A superseded authorization is not necessarily revoked.')}</p>${topups.length ? `<ul class="record-list">${topups.map(authorization=>`<li data-method-topup="${escape(authorization.id)}"><strong>${t('版本','Version')} ${authorization.version}</strong><span>${topupStates[authorization.state]}</span><small>${t('记录时间','Recorded')} · ${dateLabel(authorization.created_at)}</small>${authorization.revocation_requested_at ? `<small>${t('申请撤销','Revocation requested')} · ${dateLabel(authorization.revocation_requested_at)}</small>` : ''}${authorization.revoked_at ? `<small>${t('确认撤销','Revocation confirmed')} · ${dateLabel(authorization.revoked_at)}</small>` : ''}</li>`).join('')}</ul>` : emptyText(t('此支付方式没有已关联的自动充值授权记录。','No automatic top-up authorizations are linked to this payment method.'))}` + (retired.length ? `<h4>${t('更换前的授权','Previous authorizations')}</h4><p class="account-context">${t('新支付方式生效，不代表旧授权已撤销。以下记录独立核对，不影响新授权及已付服务。','Activating a new payment method does not confirm revocation of the previous authorization. These records are checked separately without changing the new authorization or paid service.')}</p><ul class="record-list">${retired.map(change => `<li><span>${t('订阅','Subscription')} · ${escape(change.subscription_id.slice(0,8))}</span><span>${cancellation[change.state]}</span></li>`).join('')}</ul>` : '') + '</article>';
+    };
+    try {
+      const first = await fetchPage(0);
+      if (!latest()) return;
+      const data = first.data, seen = new Set(data.items.map(item => item.id));
+      target.innerHTML = prefix + `<p class="account-context">${t('当前可查看状态，新增、更换与移除操作尚未开放。已记录支付方式不代表已允许扣款。','Status is available to view. Adding, replacing and removing methods are not yet available. A recorded method does not mean charges are enabled.')}</p>${data.has_unbound_authorizations ? `<p class="notice" role="status">${t('部分订阅授权尚未关联支付方式，当前列表不完整。请在订阅管理中核对，不能据此判断全部授权已解除。','Some subscription authorizations are not linked to a payment method. This list is incomplete; check subscription management before assuming all authorizations are revoked.')}</p>` : ''}${data.items.length ? data.items.map(card).join('') : first.next === null ? emptyText(t('当前没有已关联的支付方式记录。','There are no linked payment-method records.')) : ''}${moreMarkup('method')}<div class="organization-pagination"><a class="text-link" href="#subscription">${t('查看关联订阅状态','View subscription status')}</a><button data-method-refresh>${t('刷新状态','Refresh status')}</button></div>${!data.automatic_topup_supported ? `<p class="checkout-note">${t('自动扣款尚未启用；这里只读取授权记录，不会扣款或更改授权。','Automatic charges are not enabled. This page only reads authorization records; it does not charge or change authorizations.')}</p>` : ''}`;
       target.insertAdjacentHTML('afterbegin', `<h3 class="records-title" id="payment-methods-title" tabindex="-1">${t('支付方式记录','Payment-method records')}</h3>`);
       if (focusAfterRead) target.querySelector('#payment-methods-title').focus();
-      for (const button of target.querySelectorAll('[data-method-offset]')) button.addEventListener('click', () => renderPaymentMethods(target,prefix,current,accountId,Number(button.dataset.methodOffset),true));
-      target.querySelector('[data-method-refresh]').addEventListener('click', () => renderPaymentMethods(target,prefix,current,accountId,offset,true));
+      wireMore(target,'method',{next:first.next,seen,latest,fetchPage,rows:()=>target.querySelectorAll(':scope > .subscription-card'),append:items=>{
+        const count = target.querySelectorAll(':scope > .subscription-card').length;
+        target.querySelector('.list-more').insertAdjacentHTML('beforebegin', items.map(card).join(''));
+        return target.querySelectorAll(':scope > .subscription-card')[count] || null;
+      }});
+      target.querySelector('[data-method-refresh]').addEventListener('click', () => renderPaymentMethods(target,prefix,current,accountId,true));
     } catch (error) {
-      if (!current() || target.paymentMethodsRequest !== request) return;
+      if (!latest()) return;
       target.innerHTML = prefix + `<p class="error" id="payment-methods-error" tabindex="-1" role="status">${requestError(error,t('支付方式状态未知，读取失败。请重试。','Payment-method status is unknown because loading failed. Please retry.'))}</p><button class="button" data-method-retry>${t('重试','Retry')}</button>`;
       if (focusAfterRead) target.querySelector('#payment-methods-error').focus();
-      target.querySelector('[data-method-retry]').addEventListener('click', () => renderPaymentMethods(target,prefix,current,accountId,offset,true));
+      target.querySelector('[data-method-retry]').addEventListener('click', () => renderPaymentMethods(target,prefix,current,accountId,true));
     }
   }
+
   function validSubscription(item) {
     const date = value => value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)));
     const setup=item?.renewal_setup;
@@ -1558,23 +1710,27 @@
     }
     target.innerHTML = prefix + `<form class="procurement-form" id="procurement-form"><h3>${t('提交企业采购需求','Submit a purchasing inquiry')}</h3><label for="purchase-company">${t('企业名称','Company name')}</label><input id="purchase-company" name="company" required maxlength="160" autocomplete="organization"><label for="purchase-seats">${t('预计真人席位','Expected human seats')}</label><input id="purchase-seats" name="seats" type="number" min="1" max="10000" step="1" value="1" required><label for="purchase-email">${t('联系邮箱','Contact email')}</label><input id="purchase-email" name="contact_email" type="email" required maxlength="254" autocomplete="email"><label for="purchase-requirements">${t('业务需求','Requirements')}</label><textarea id="purchase-requirements" name="requirements" required maxlength="2000" rows="4" placeholder="${t('请说明场景、使用规模与采购需求；不要填写密码、密钥或银行资料。','Describe your use cases, scale and purchasing needs. Do not include passwords, keys or bank details.')}"></textarea><p class="checkout-note">${t('仅提交采购需求，不会创建付款订单、开通订阅或扣款。','This sends an inquiry only. It does not create a payable order, subscription or charge.')}</p><p id="procurement-feedback" class="checkout-note" role="status"></p><button type="submit" class="button primary">${t('提交采购申请','Submit inquiry')}</button></form><h3 class="records-title">${t('已提交的申请','Submitted inquiries')}</h3><div id="procurement-records"></div>`;
     const form = target.querySelector('#procurement-form'), records = target.querySelector('#procurement-records'), feedback = target.querySelector('#procurement-feedback');
-    let recordsOffset = 0, recordsRequest = 0;
-    async function loadInquiries(offset = recordsOffset) {
+    let recordsRequest = 0;
+    async function loadInquiries() {
       const request = ++recordsRequest;
+      const latest = () => current() && records.isConnected && recordsRequest === request;
       records.innerHTML = emptyText(t('正在读取申请…','Loading inquiries…'));
-      try {
+      const fetchPage = async offset => {
         const data = await api(`/api/billing/purchase-inquiries?offset=${offset}`);
-        if (!current() || !records.isConnected || recordsRequest !== request) return;
         if (data.account_id !== accountData.id || data.offset !== offset || !Number.isSafeInteger(data.total) || data.total < 0 ||
             (data.next_offset !== null && data.next_offset !== offset+50) || !Array.isArray(data.items) || data.items.length > 50 ||
             data.items.some(item => !item || !/^[0-9a-f-]{36}$/i.test(item.id) || typeof item.company !== 'string' || typeof item.requirements !== 'string' || !Number.isSafeInteger(item.seats) || item.seats < 1 || typeof item.status !== 'string' || !Number.isFinite(Date.parse(item.created_at)))) throw new Error('INVALID_INQUIRIES');
-        recordsOffset = offset;
-        records.innerHTML = data.items.length ? `<ul class="record-list">${data.items.map(item => `<li><strong>${escape(item.company)}</strong><small style="overflow-wrap:anywhere">${t('申请编号','Request ID')} ${escape(item.id)}</small><span>${escape(item.seats)} ${t('席位','seats')}</span><span>${statusLabel(item.status)}</span><small>${dateLabel(item.created_at)}</small><details><summary>${t('查看已提交需求','View submitted requirements')}</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">${escape(item.requirements)}</p></details></li>`).join('')}</ul>` : emptyText(offset ? t('此页没有申请，请返回上一页。','No inquiries on this page. Go to the previous page.') : t('当前账户还没有采购申请。','This account has no purchasing inquiries.'));
-        records.insertAdjacentHTML('beforeend', `<div class="account-actions">${offset ? `<button type="button" class="button" data-inquiries-prev>${t('上一页','Previous')}</button>` : ''}${data.next_offset !== null ? `<button type="button" class="button" data-inquiries-next>${t('下一页','Next')}</button>` : ''}</div>`);
-        records.querySelector('[data-inquiries-prev]')?.addEventListener('click', () => loadInquiries(Math.max(0,offset-50)));
-        records.querySelector('[data-inquiries-next]')?.addEventListener('click', () => loadInquiries(data.next_offset));
+        return {items:data.items,next:data.next_offset};
+      };
+      const row = item => `<li><strong>${escape(item.company)}</strong><small style="overflow-wrap:anywhere">${t('申请编号','Request ID')} ${escape(item.id)}</small><span>${escape(item.seats)} ${t('席位','seats')}</span><span>${statusLabel(item.status)}</span><small>${dateLabel(item.created_at)}</small><details><summary>${t('查看已提交需求','View submitted requirements')}</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">${escape(item.requirements)}</p></details></li>`;
+      try {
+        const first = await fetchPage(0);
+        if (!latest()) return;
+        const seen = new Set(first.items.map(item => item.id));
+        records.innerHTML = (first.items.length || first.next !== null ? `<ul class="record-list">${first.items.map(row).join('')}</ul>` : emptyText(t('当前账户还没有采购申请。','This account has no purchasing inquiries.'))) + moreMarkup('inquiries');
+        wireMore(records,'inquiries',{next:first.next,seen,latest,fetchPage,rows:()=>records.querySelector(':scope > .record-list')?.children,append:items=>appendRows(records.querySelector(':scope > .record-list'),items.map(row).join(''))});
       } catch (_) {
-        if (current() && records.isConnected && recordsRequest === request) { records.innerHTML = `<p class="error">${t('申请记录读取失败，记录状态未知。','Inquiries could not be loaded. Their status is unknown.')}</p><button type="button" class="button" id="inquiries-retry">${t('重新读取','Retry')}</button>`; records.querySelector('button').onclick = () => loadInquiries(offset); }
+        if (latest()) { records.innerHTML = `<p class="error">${t('申请记录读取失败，记录状态未知。','Inquiries could not be loaded. Their status is unknown.')}</p><button type="button" class="button" id="inquiries-retry">${t('重新读取','Retry')}</button>`; records.querySelector('button').onclick = () => loadInquiries(); }
       }
     }
     const refresh = document.createElement('button'); refresh.type = 'button'; refresh.className = 'button'; refresh.textContent = t('刷新申请记录','Refresh inquiries'); refresh.onclick = () => loadInquiries(); records.before(refresh);
@@ -1592,7 +1748,7 @@
         if (!current()) return;
         if (typeof result.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(result.id) || result.status !== 'received') throw new Error('INQUIRY_UNCONFIRMED');
         form.reset(); feedback.style.overflowWrap = 'anywhere'; feedback.textContent = t(`采购申请已由服务端接收，申请编号：${result.id}。后续跟进不代表订阅已经开通。`,`Your inquiry was received by the server. Request ID: ${result.id}. Follow-up does not mean a subscription is active.`);
-        await loadInquiries(0);
+        await loadInquiries();
       } catch (error) {
         if (current()) { feedback.classList.add('error'); feedback.textContent = requestError(error, t('提交结果未确认。请先刷新申请记录核对，避免重复提交；内容仍保留在当前页面。','Submission could not be confirmed. Refresh inquiries before retrying to avoid duplicates. Your form remains on this page.')); }
       } finally { if (current()) { submitting = false; for (const control of form.elements) control.disabled = false; feedback.tabIndex = -1; feedback.focus(); } }

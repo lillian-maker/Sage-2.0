@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pricing · Sage</title><link rel="stylesheet" href="billing.css?v=ebcfaa9cf7fc"><script src="billing.js?v=e6eaf9a92510" defer></script><link rel="stylesheet" href="content-pages.css?v=44d373c666e4"><script src="site-shell.js?v=50f2f15739e7" defer></script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pricing · Sage</title><link rel="stylesheet" href="billing.css?v=caec314b0b96"><script src="billing.js?v=d645f4e74dd2" defer></script><link rel="stylesheet" href="content-pages.css?v=ee5cc86decbc"><script src="site-shell.js?v=63c00f3f4a4c" defer></script>
 <meta name="description" content="Review Sage personal and business plans, Sage Credits and billing rules.">
 <meta name="robots" content="noindex,follow">
 <link rel="canonical" href="https://sagegogo.com/pages/pricing-en.html">
@@ -55,7 +55,9 @@
  window.addEventListener('popstate',syncLinks);
  function close(restore=false){menu.hidden=true;button.setAttribute('aria-expanded','false');if(restore)button.focus();}
  function open(){syncLinks();menu.hidden=false;button.setAttribute('aria-expanded','true');}
- root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')open();});
+ // Crossing the globe on the way into an open account menu must not cover that menu with this one; open only if the pointer stays here.
+ const accountOpen=()=>document.querySelector('.sage-account-menu[open],.nav-account[open]');
+ root.addEventListener('pointerenter',event=>{if(event.pointerType!=='mouse')return;if(!accountOpen()){open();return;}setTimeout(()=>{if(root.matches(':hover')&&!accountOpen())open();},450);});
  root.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse'&&!menu.contains(document.activeElement))close();});
  button.addEventListener('click',event=>{if(event.pointerType==='mouse'){open();return;}if(menu.hidden)open();else close();});
  button.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();event.stopPropagation();menu.hidden=false;button.setAttribute('aria-expanded','true');links[0].focus();}});

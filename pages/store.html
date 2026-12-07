@@ -4,9 +4,9 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Sage Store · Sage</title>
   <link rel="icon" href="../assets/favicon.svg">
-  <link rel="stylesheet" href="billing.css?v=ebcfaa9cf7fc"><link rel="stylesheet" href="content-pages.css?v=44d373c666e4"><link rel="stylesheet" href="store.css?v=56b6bc83d5b6">
+  <link rel="stylesheet" href="billing.css?v=caec314b0b96"><link rel="stylesheet" href="content-pages.css?v=ee5cc86decbc"><link rel="stylesheet" href="store.css?v=56b6bc83d5b6">
   <script src="store.js?v=2a0060b799bb" defer></script>
-<script src="site-shell.js?v=50f2f15739e7" defer></script>
+<script src="site-shell.js?v=63c00f3f4a4c" defer></script>
 <meta name="description" content="Sage Store：按结果付费的出海工作流。首批工作流筹备中，可登记需求，上架时通知你。">
 <meta name="robots" content="noindex,nofollow">
 <link rel="canonical" href="https://sagegogo.com/pages/store.html">
@@ -38,7 +38,7 @@
       <a class="store-card" href="store-viral-remake.html" data-scene="内容与社媒 · 社媒与广告素材" data-pricing="按交付物" data-status="preparing"><div class="store-card__top"><div><h2>爆款复刻</h2></div><span class="store-chip is-prep">筹备中</span></div><p>给一条爆款视频链接和自己的商品资料，按原视频结构复刻一条自己商品的投放视频</p><div class="store-card__price"><b>300 credits / 条视频</b><small>占位价</small></div><div class="store-card__meta"><span class="store-chip">可登记需求</span><span class="store-chip">内容与社媒 · 社媒与广告素材</span></div></a>
     </div>
     <p class="store-empty" id="store-empty" hidden>没有匹配的工作流，换个条件试试。</p>
-    <div class="credits-entry"><div><img class="ui-icon" src="icons/wallet2.svg?v=e87cb571e7ef" alt="" width="28"><div><h2>Sage Store 与 Sage 共用 credits</h2><p>1 credit = 0.1 元。订阅和 credits 包都在 Sage 价格页购买。</p></div></div><a class="button secondary" href="pricing.html">查看价格</a></div>
+    <div class="credits-entry"><div><img class="ui-icon" src="icons/wallet2.svg?v=e87cb571e7ef" alt="" width="28"><div><h2>Sage Store 与 Sage App 共用 credits</h2><p>1 credit = 0.1 元。订阅和 credits 包都在 Sage 价格页购买。</p></div></div><a class="button secondary" href="pricing.html">查看价格</a></div>
     <p class="notice"><img class="ui-icon" src="icons/info-circle.svg?v=328bdf233ff0" alt="">页面价格为占位价，内部测试完成后、对外开放前定正式价格。筹备中的工作流只展示，可以登记需求。</p>
   </main>
   <footer class="footer"><span>Sage · 你的出海 AI 团队</span><span>深圳主体 · 人民币计价 · Sage Credits</span><p class="sage-legal"><a href="privacy.html">隐私政策</a><a href="terms.html">服务条款</a><span lang="zh-CN">© 2026 深圳市众妙之门科技有限公司</span><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" lang="zh-CN">粤ICP备2026173751号</a></p></footer>
@@ -77,7 +77,9 @@
  window.addEventListener('popstate',syncLinks);
  function close(restore=false){menu.hidden=true;button.setAttribute('aria-expanded','false');if(restore)button.focus();}
  function open(){syncLinks();menu.hidden=false;button.setAttribute('aria-expanded','true');}
- root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')open();});
+ // Crossing the globe on the way into an open account menu must not cover that menu with this one; open only if the pointer stays here.
+ const accountOpen=()=>document.querySelector('.sage-account-menu[open],.nav-account[open]');
+ root.addEventListener('pointerenter',event=>{if(event.pointerType!=='mouse')return;if(!accountOpen()){open();return;}setTimeout(()=>{if(root.matches(':hover')&&!accountOpen())open();},450);});
  root.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse'&&!menu.contains(document.activeElement))close();});
  button.addEventListener('click',event=>{if(event.pointerType==='mouse'){open();return;}if(menu.hidden)open();else close();});
  button.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();event.stopPropagation();menu.hidden=false;button.setAttribute('aria-expanded','true');links[0].focus();}});

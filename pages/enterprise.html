@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>企业服务 · Sage</title><link rel="icon" href="../assets/favicon.svg"><link rel="stylesheet" href="content-pages.css?v=44d373c666e4"><link rel="stylesheet" href="enterprise-page.css?v=8d5034ff4d50"><script src="content-pages.js?v=2adea2710aad" defer></script><script src="enterprise-page.js?v=743b0863e2a0" defer></script><script src="site-shell.js?v=50f2f15739e7" defer></script>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>企业服务 · Sage</title><link rel="icon" href="../assets/favicon.svg"><link rel="stylesheet" href="content-pages.css?v=ee5cc86decbc"><link rel="stylesheet" href="enterprise-page.css?v=3d7d6814fcef"><script src="content-pages.js?v=2adea2710aad" defer></script><script src="enterprise-page.js?v=743b0863e2a0" defer></script><script src="site-shell.js?v=63c00f3f4a4c" defer></script>
 <meta name="description" content="了解 Sage 标准产品与专项实施的合作方式、阶段成果及验收安排。">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://sagegogo.com/pages/enterprise.html">
@@ -19,7 +19,7 @@
 <meta name="twitter:image" content="https://sagegogo.com/assets/og/sage-share.jpg">
 <meta name="twitter:image:alt" content="Sage：你的出海 AI 团队">
 </head><body class="content-site content-enterprise"><a class="cp-skip" href="#main">跳至内容</a><header class="cp-nav"><a class="cp-brand" href="../index.html" aria-label="Sage 首页"><img class="sage-logo" src="../assets/brand/sage-logo-product.svg?v=5e57cd65e649" width="112" height="49" alt="Sage"></a><button class="cp-menu" type="button" aria-expanded="false" aria-controls="cp-navigation">菜单</button><nav id="cp-navigation" class="cp-links" aria-label="主导航"><a href="../index.html#product">产品</a><a href="team.html">AI 团队</a><a href="enterprise.html" aria-current="page">企业服务</a><a href="pricing.html">价格</a><a href="docs.html">文档</a></nav><div class="cp-tools"><a href="enterprise-en.html" lang="en" aria-label="切换到英文版">中文 ⌄</a><a class="cp-account" href="auth.html">登录</a><a class="cp-consult" href="download.html">下载</a></div></header><main id="main" class="sage-enterprise ep-page">
-  <header class="ep-hero"><p class="ep-eyebrow">面向企业</p><h1>让 AI 读懂你的业务，而不只是一个工具</h1><p class="ep-hero-intro">从标准 Sage 开始。<br>把企业特有的数据、知识、流程与系统，转化为可交付的能力。</p>
+  <header class="ep-hero"><h1>让 AI 读懂你的业务，而不只是一个工具</h1><p class="ep-hero-intro">把企业的数据、知识、流程与系统，变成可交付的能力。</p>
     <div class="ep-architecture-labels" aria-hidden="true"><span>01 / 企业依据</span><span>02 / 智能协作</span><span>03 / 授权与交付</span></div>
     <ol class="ep-business-chain" aria-label="企业实施结构示意">
       <li class="ep-chain-card ep-chain-systems"><h2>业务系统与数据</h2><p>打通企业现有系统与多源数据</p><ul class="ep-system-list"><li><img src="icons/database.svg?v=010b077843be" alt="" width="26" height="26"><span><strong>ERP</strong><small>订单 · 财务 · 供应链</small></span></li><li><img src="icons/people.svg?v=396d51dbd71b" alt="" width="26" height="26"><span><strong>CRM</strong><small>客户 · 商机 · 服务</small></span></li><li><img src="icons/person.svg?v=9a39dabd8ec3" alt="" width="26" height="26"><span><strong>HR</strong><small>组织 · 人员 · 绩效</small></span></li><li><img src="icons/boxes.svg?v=b88d50799a7a" alt="" width="26" height="26"><span><strong>其他系统</strong><small>OA · PLM · …</small></span></li></ul><div class="ep-data-files"><div><img src="icons/database.svg?v=010b077843be" alt="" width="24" height="24"><span>业务数据</span></div><div><img src="icons/file-earmark-text.svg?v=43189bcbc107" alt="" width="24" height="24"><span>文档资料</span></div><div><img src="icons/bar-chart.svg?v=f941f8f8205b" alt="" width="24" height="24"><span>报表记录</span></div></div></li>
@@ -84,7 +84,9 @@
  window.addEventListener('popstate',syncLinks);
  function close(restore=false){menu.hidden=true;button.setAttribute('aria-expanded','false');if(restore)button.focus();}
  function open(){syncLinks();menu.hidden=false;button.setAttribute('aria-expanded','true');}
- root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')open();});
+ // Crossing the globe on the way into an open account menu must not cover that menu with this one; open only if the pointer stays here.
+ const accountOpen=()=>document.querySelector('.sage-account-menu[open],.nav-account[open]');
+ root.addEventListener('pointerenter',event=>{if(event.pointerType!=='mouse')return;if(!accountOpen()){open();return;}setTimeout(()=>{if(root.matches(':hover')&&!accountOpen())open();},450);});
  root.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse'&&!menu.contains(document.activeElement))close();});
  button.addEventListener('click',event=>{if(event.pointerType==='mouse'){open();return;}if(menu.hidden)open();else close();});
  button.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();event.stopPropagation();menu.hidden=false;button.setAttribute('aria-expanded','true');links[0].focus();}});

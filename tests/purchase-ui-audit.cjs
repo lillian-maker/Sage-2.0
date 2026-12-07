@@ -444,7 +444,7 @@ async function wechatNativeAudit(browser) {
     // Break caught: background page or late account response restores revoked screen capability.
     reset();dispatched();await visit();await loaded();await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));});await noQR();checks++;
     await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});document.dispatchEvent(new Event('visibilitychange'));});await loaded();checks++;
-    reset();mode='delayed-pay';await visit();await page.locator('#purchase-payment-start').click();for(let n=0;!releasePayment&&n<100;n++)await page.waitForTimeout(10);assert.ok(releasePayment);mode='ready';await page.locator('.nav-account summary').click();await page.locator('#billing-account-select').selectOption(product);releasePayment();releasePayment=null;await page.waitForTimeout(100);await noQR();checks++;
+    reset();mode='delayed-pay';await visit();await page.locator('#purchase-payment-start').click();for(let n=0;!releasePayment&&n<100;n++)await page.waitForTimeout(10);assert.ok(releasePayment);mode='ready';await page.locator('.billing-identity .identity-row #billing-account-select').selectOption(product);releasePayment();releasePayment=null;await page.waitForTimeout(100);await noQR();checks++;
     reset();dispatched();mode='delayed-read';await visit();for(let n=0;!releaseRead&&n<100;n++)await page.waitForTimeout(10);assert.ok(releaseRead);await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));releaseRead();releaseRead=null;await page.waitForTimeout(100);await noQR();assert.equal(await page.locator('#purchase-payment-start:not([disabled])').count(),0);checks++;
     reset();dispatched();await visit();await loaded();await page.locator('.nav-account summary').click();await page.locator('#account-logout').click();await noQR();checks++;
     assert.deepEqual(external,[]);assert.deepEqual(errors,[]);assert.ok(!logs.join('\n').includes(image));assert.ok(!logs.join('\n').includes('weixin:'));
@@ -714,8 +714,7 @@ async function alipaySandboxAudit(browser) {
       mode='delayed'; await page.reload();
       await page.waitForFunction(()=>document.querySelector('#billing-account-select'));
       while(!release)await new Promise(resolve=>setTimeout(resolve,10));
-      await page.locator('.nav-account summary').click();
-      await page.locator('#billing-account-select').selectOption(order);
+      await page.locator('#billing-account-context #billing-account-select').selectOption(order);
       await page.locator('[data-credit-packs-empty]').waitFor();
       release(); await page.waitForTimeout(100);
       assert.equal(await page.locator('[data-credit-purchase]').count(),0);
@@ -749,7 +748,8 @@ async function alipaySandboxAudit(browser) {
       });
       for(mode of ['active','scheduled','cancelling','expired-renewing','expired','empty','pending','error','invalid']) {
         await page.goto(`${base}/pages/pricing${language}.html?audit=${mode}`);
-        await page.locator(mode==='error'||mode==='invalid'?'#pricing-subscription-retry':'#pricing-subscription-status[data-ready="true"]').waitFor();
+        await page.locator(`.pricing-heading[data-subscription-state="${mode==='error'||mode==='invalid'?'unknown':'ready'}"]`).waitFor();
+        assert.equal(await page.locator('#pricing-subscription-status').count(),0,'Pricing shows no subscription block; subscriptions live in billing');
         const proCard = page.locator('.plan').filter({has:page.locator('[data-plan-link="pro"]')});
         if (mode !== 'pending') {
           assert.equal(await proCard.locator('.plan-pending').count(), 0, 'Approved benefits replace all pending reference details');
@@ -766,7 +766,6 @@ async function alipaySandboxAudit(browser) {
         if(mode==='active'||mode==='scheduled'||mode==='cancelling')assert.equal(await page.locator('[data-plan-link="pro"]').innerText(),language?'Current plan':'当前方案');
         if(mode==='pending'){
           assert.equal(await page.locator('[data-plan-link="pro"]').innerText(),language?'Review plan':'查看方案');
-          assert.ok((await page.locator('#pricing-subscription-status').innerText()).includes(language?'order':'订单'));
         }
         if(mode==='empty'||mode==='expired')assert.ok((await page.locator('[data-plan-link="pro"]').getAttribute('href')).includes(`product=${product}`));
         await page.locator('[data-cycle="annual"]').click();
@@ -777,7 +776,7 @@ async function alipaySandboxAudit(browser) {
       }
       mode='active';business=true;
       await page.goto(`${base}/pages/pricing${language}.html?audience=business&audit=seat-change`);
-      await page.locator('#pricing-subscription-status[data-ready="true"]').waitFor();
+      await page.locator('.pricing-heading[data-subscription-state="ready"]').waitFor();
       assert.equal(await page.locator('[data-plan-link="teams"]').innerText(),language?'Current plan':'当前方案');
       const teamsCard=page.locator('.plan').filter({has:page.locator('[data-plan-link="teams"]')});
       assert.equal(await teamsCard.locator('.business-benefits,.plan-pending').count(),0,'Approved business product replaces the entire reference block');
@@ -793,8 +792,10 @@ async function alipaySandboxAudit(browser) {
       for(let i=0;!release&&i<100;i++)await page.waitForTimeout(10);
       assert.ok(release,'Delayed subscription read was requested');
       await page.locator('[data-cycle="annual"]').click();
-      await page.locator('.nav-account summary').click();await page.locator('#billing-account-select').selectOption(order);
-      await page.locator('#pricing-subscription-status[data-ready="true"]').waitFor();
+      // Pricing has no account switcher; the account changes elsewhere and a restored page rechecks the session.
+      assert.equal(await page.locator('#billing-account-select').count(),0,'Pricing has no billing account switcher');
+      active=order;await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+      await page.locator('.pricing-heading[data-subscription-state="ready"]').waitFor();
       release();await page.waitForTimeout(100);
       assert.equal(await page.locator('[data-plan-link="pro"]').innerText(),language?'Review plan':'查看方案');
       assert.equal(await page.locator('[data-cycle="annual"]').getAttribute('aria-pressed'),'true');

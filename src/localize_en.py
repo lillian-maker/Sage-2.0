@@ -121,9 +121,8 @@ Sage App 协作页：左侧是待我处理列表（待你审批、待你补充�
 审批与授权	Approvals and authorization
 企业管理	Business admin
 多人审批等协作规则仍在确认中，以 Sage App 正式版本为准。	Collaboration rules such as multi-person approval are still being finalized; the released Sage app prevails.
-多位专家协作完成，	Specialists work together,
-关键处由你把关	and you decide at the key moments
-每个任务由一位主责专家牵头，按需组织协作与复核专家；需要判断、授权和验收的地方，交给你和你的团队。下面是 Sage App 中一个任务的完整过程。	Each task is led by one specialist who brings in contributors and reviewers as needed; judgments, authorizations and acceptance stay with you and your team. Below is one complete task in the Sage app.
+多位专家协作完成，关键处由你把关	Specialists work together, and you decide at the key moments
+每个任务由一位主责专家牵头，按需组织协作与复核。	One lead specialist runs each task, bringing in contributors and reviewers as needed.
 Sage App 交互演示 · 设计稿 · 示例数据	Sage app walkthrough · Design prototype · Sample data
 主责专家把任务拆成 8 步、交给 5 位专家，标出依赖、预计消耗和需要授权的步骤；你点“开始执行”后才动。	The lead specialist breaks the task into 8 steps for 5 specialists, with dependencies, estimated usage and the steps that need authorization; nothing runs until you press Start.
 执行图按理解、研究、分析、复核、交付分阶段；三位专家并行研究，遇到需要授权的节点自动停下等你。	The execution graph runs through understand, research, analyze, review and deliver; three specialists research in parallel, and any node that needs authorization stops and waits for you.
@@ -1143,8 +1142,7 @@ Sage 按任务组建团队，用最合适的岗位组合完成工作。	Sage bui
 先明确需要做什么决策，再确定需要哪些专业与依据。	Define the decision first, then the expertise and evidence it requires.
 数字员工目录暂未加载，请刷新重试。	The digital employee directory could not be loaded. Refresh to retry.
 让 AI 读懂你的业务，而不只是一个工具	Let AI understand your business, not just act as a tool
-从标准 Sage 开始。	Start with standard Sage.
-把企业特有的数据、知识、流程与系统，转化为可交付的能力。	Turn company-specific data, knowledge, processes and systems into deliverable capabilities.
+把企业的数据、知识、流程与系统，变成可交付的能力。	Turn your company's data, knowledge, processes and systems into deliverable capabilities.
 01 / 企业依据	01 / Business evidence
 02 / 智能协作	02 / Intelligent collaboration
 03 / 授权与交付	03 / Authorization and delivery
@@ -1356,7 +1354,7 @@ Sage · 你的出海 AI 团队	Sage · Your AI team for global commerce
 内容与社媒 · 社媒与广告素材	Content & social · Social and ad creatives
 新品机会与老品改良 · 证据收集与监测	Product opportunities · Evidence and monitoring
 存量增长与促销 · 广告投放监控与复盘	Growth & promotions · Ad monitoring and review
-Sage Store 与 Sage 共用 credits	Sage Store and Sage share credits
+Sage Store 与 Sage App 共用 credits	Sage Store and the Sage App share credits
 1 credit = 0.1 元。订阅和 credits 包都在 Sage 价格页购买。	1 credit = CNY 0.1. Subscriptions and credit packs are sold on the Sage pricing page.
 查看价格	View pricing
 页面价格为占位价，内部测试完成后、对外开放前定正式价格。筹备中的工作流只展示，可以登记需求。	Prices on this page are placeholders. Final prices are set after internal testing and before public launch. Workflows in preparation are shown only; you can register interest.

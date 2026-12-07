@@ -60,8 +60,12 @@ history[7]={id:'removal:1',type:'member_removal',created_at:'2026-10-09T00:00:00
     for(const lang of ['', '-en']) {
       mode='normal';active=accountId;kind='business';role='owner';
       await page.goto(`${base}/pages/billing${lang}.html#organization-history`);
-      await page.locator('[data-organization-history-next]').waitFor();
-      assert.equal(await page.locator('[data-organization-change]').count(),50);
+      await page.locator('[data-organization-history-more]').waitFor();
+      assert.equal(await page.locator('[data-organization-change]').count(),50,'The first server page holds 50 changes');
+      assert.equal(await page.locator('[data-organization-change]:visible').count(),20,'Only 20 changes are visible at first');
+      assert.equal(await page.locator('.list-more__done').count(),0);
+      assert.equal(await page.locator('[data-organization-history-prev],[data-organization-history-next]').count(),0,'No previous/next paging remains');
+      assert.equal((await page.locator('[data-organization-history-more]').innerText()).trim(),lang?'Show more':'显示更多');
       assert.ok((await page.locator('#account-live').innerText()).includes(exact));
       assert.match(await page.locator('[data-organization-change="limit:3"]').innerText(),lang?/Shared pool disabled/:/禁止使用共享池/);
       assert.match(await page.locator('[data-organization-change="limit:5"]').innerText(),lang?/Unknown/:/未知/);
@@ -79,20 +83,42 @@ history[7]={id:'removal:1',type:'member_removal',created_at:'2026-10-09T00:00:00
         await page.screenshot({path:path.join(__dirname,`../tmp/organization-history/${lang||'zh'}-${width}-200.png`)});
         await page.locator('main *').evaluateAll(nodes=>nodes.forEach(el=>el.style.removeProperty('font-size')));
       }
-      await page.locator('[data-organization-history-next]').focus();await page.keyboard.press('Enter');
-      await page.waitForFunction(()=>document.querySelectorAll('[data-organization-change]').length===1);
-      assert.equal(await page.locator('[data-organization-change]').getAttribute('data-organization-change'),'limit:51');
+      // The first two presses reveal loaded rows without a request; rows have no controls, so focus stays on the button.
+      const more=page.locator('[data-organization-history-more]');
+      const historyReads=()=>requests.filter(([endpoint])=>endpoint==='/api/billing/organization-history').length;
+      const beforeReads=historyReads();
+      await more.focus();await page.keyboard.press('Enter');
+      assert.equal(await page.locator('[data-organization-change]:visible').count(),40);
+      assert.equal(await more.evaluate(el=>el===document.activeElement),true);
+      await page.keyboard.press('Enter');
+      assert.equal(await page.locator('[data-organization-change]:visible').count(),50);
+      assert.equal(historyReads(),beforeReads,'Revealing loaded rows makes no request');
+      assert.equal(await page.locator('.list-more__done').count(),0);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(()=>document.querySelectorAll('[data-organization-change]').length===51);
+      assert.equal(historyReads(),beforeReads+1,'The next page is read only once every loaded row is visible');
+      assert.equal(await page.locator('[data-organization-change]:visible').count(),51);
+      assert.equal(await page.locator('[data-organization-change]').last().getAttribute('data-organization-change'),'limit:51','The next page is appended after the first');
+      assert.equal(await page.locator('.list-more').isHidden(),true,'The button is hidden after the last page');
+      assert.equal((await page.locator('.list-more__done').innerText()).trim(),lang?'All 51 shown':'已显示全部 51 条');
+      // History rows have no controls, so focus lands on the completion text.
+      assert.equal(await page.locator('.list-more__done').evaluate(el=>el===document.activeElement),true);
+      await page.locator('[data-organization-history-refresh]').click();await page.locator('[data-organization-history-more]').waitFor();
+      assert.equal(await page.locator('[data-organization-change]').count(),50,'Refresh reloads from the first page');
+      assert.equal(await page.locator('[data-organization-change]:visible').count(),20);
       assert.equal(await page.locator('#organization-history-title').evaluate(el=>el===document.activeElement),true);
-      await page.locator('[data-organization-history-prev]').click();await page.locator('[data-organization-history-next]').waitFor();
       for(mode of ['failure','wrong','malformed','xss']) {
         await page.reload();await page.locator('[data-organization-history-retry]').waitFor();
         assert.equal(await page.locator('[data-organization-change]').count(),0);
         assert.equal(await page.locator('#account-live img').count(),0);
         assert.match(await page.locator('#account-live').innerText(),lang?/unknown/:/未知/);
       }
-      mode='normal';await page.locator('[data-organization-history-retry]').click();await page.locator('[data-organization-history-next]').waitFor();
-      mode='delay';release=null;await page.locator('[data-organization-history-next]').click();
-      while(!release)await new Promise(resolve=>setTimeout(resolve,10));
+      mode='normal';await page.locator('[data-organization-history-retry]').click();await page.locator('[data-organization-history-more]').waitFor();
+      await page.locator('[data-organization-history-more]').click();await page.locator('[data-organization-history-more]').click();
+      assert.equal(await page.locator('[data-organization-change][hidden]').count(),0);
+      mode='delay';release=null;await page.locator('[data-organization-history-more]').click();
+      for(let i=0;!release&&i<500;i++)await new Promise(resolve=>setTimeout(resolve,10));
+      assert.ok(release,'Show more requested the next page');
       active=otherId;mode='normal';
       await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
       await page.waitForFunction(()=>document.querySelector('#account-live')?.textContent.includes(document.documentElement.lang==='en'?'No business changes':'暂无企业变更记录'));
@@ -107,7 +133,7 @@ history[7]={id:'removal:1',type:'member_removal',created_at:'2026-10-09T00:00:00
       assert.equal(await page.locator('[data-organization-change]').count(),0);
       assert.equal(requests.slice(personalRequests).some(([endpoint])=>endpoint==='/api/billing/organization-history'),false,'Personal fallback must not request business history');
       assert.equal(await page.locator('.account-menu a[href="#organization-history"]').count(),0);
-      checks.push(`${lang||'zh'}: exact quantities, versions and masks; pagination and keyboard focus; failures; account race; member denied; personal hidden; 4 widths at 100/200% text`);
+      checks.push(`${lang||'zh'}: exact quantities, versions and masks; 20-row window, reveal without request, show more, completion text and keyboard focus; failures; account race; member denied; personal hidden; 4 widths at 100/200% text`);
     }
     assert.deepEqual(errors,[]);assert.ok(requests.length>0);assert.ok(requests.every(([,method])=>method==='GET'));
     for(const lang of ['', '-en']){
