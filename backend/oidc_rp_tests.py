@@ -221,6 +221,31 @@ class OidcCallbackTests(OidcFixture):
         self.assertEqual(get_user_model().objects.count(), 2)
         self.assertFalse(ExternalIdentity.objects.filter(user=user).exists())
 
+    def test_username_claim_supplies_display_name_when_name_absent(self):
+        for key, tag in (('username', 'uname'), ('preferred_username', 'pref')):
+            with self.subTest(claim=key):
+                self.client = Client(enforce_csrf_checks=True)
+                self.csrf = self.client.get('/api/auth/session').json()['csrf_token']
+                response, _, _ = self.login(sub='subject-' + tag,
+                    email='nameless-' + tag + '@example.invalid',
+                    name=None, given_name=None, family_name=None, **{key: 'logto-' + tag})
+                self.assertEqual(response.status_code, 303)
+                user = ExternalIdentity.objects.get(issuer=ISSUER, subject='subject-' + tag).user
+                self.assertEqual(user.first_name, 'logto-' + tag)
+
+    def test_unusable_username_claim_leaves_display_name_empty(self):
+        for claim, tag in (({'username': 'bad\nname'}, 'ctrl'), ({'preferred_username': 'y' * 151}, 'long')):
+            with self.subTest(claim=claim):
+                self.client = Client(enforce_csrf_checks=True)
+                self.csrf = self.client.get('/api/auth/session').json()['csrf_token']
+                response, _, _ = self.login(sub='subject-' + tag,
+                    email='badname-' + tag + '@example.invalid',
+                    name='', given_name=None, family_name=None, **claim)
+                self.assertEqual(response.status_code, 303)
+                user = ExternalIdentity.objects.get(issuer=ISSUER, subject='subject-' + tag).user
+                self.assertEqual(user.first_name, '')
+                self.assertTrue(self.client.get('/api/auth/session').json()['authenticated'])
+
     def test_state_mismatch_is_rejected_without_network(self):
         self.authorization()
         before = len(self.get_calls)

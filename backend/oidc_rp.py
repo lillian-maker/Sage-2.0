@@ -353,6 +353,12 @@ def _display_name(claims):
         given = claims.get('given_name') if isinstance(claims.get('given_name'), str) else ''
         family = claims.get('family_name') if isinstance(claims.get('family_name'), str) else ''
         name = (given + ' ' + family).strip()
+    if not name.strip():
+        for key in ('username', 'preferred_username'):
+            candidate = claims.get(key)
+            if isinstance(candidate, str) and candidate.strip():
+                name = candidate
+                break
     name = name.strip()
     if not name or len(name) > NAME_MAX_LENGTH or any(ord(char) < 32 or ord(char) == 127 for char in name):
         return None
