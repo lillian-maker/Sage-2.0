@@ -125,7 +125,8 @@ const annualAssessment = () => ({order_id:orderId,account_id:accountId,can_submi
         assert.equal(await page.locator('tbody tr:visible').count(),20,'The 20-row window applies to the filtered orders');
         await page.locator('[data-order-kind]').selectOption('subscription');
         assert.equal(await page.locator('[data-order]').count(),0);
-        assert.match(await page.locator('tbody').innerText(),language?/No orders match/:/没有符合筛选/);
+        assert.equal((await page.locator('tbody').innerText()).trim(),language?'None of the orders shown match. Select Show more to load older orders.':'已显示的订单里没有符合条件的，点“显示更多”读取更早的订单。','An empty filter result points to unread older orders');
+        assert.equal(await page.locator('[data-orders-more]').isVisible(),true,'Show more stays while older orders are unread');
         await page.locator('[data-order-kind]').selectOption('');
         assert.equal((await page.locator('.billing-filter-scope').innerText()).trim(),language?'Filters apply to the orders shown':'筛选范围：已显示的订单');
         assert.equal(await page.locator('[data-order-product]').getAttribute('aria-label'),language?'Filter products in the orders shown':'筛选已显示订单的商品');
@@ -158,6 +159,11 @@ const annualAssessment = () => ({order_id:orderId,account_id:accountId,can_submi
         assert.equal(orderReads(),beforeReads+1);
         assert.equal((await page.locator('.list-more__done').innerText()).trim(),language?'All 51 shown':'已显示全部 51 条');
         assert.equal(await page.evaluate(()=>document.activeElement?.dataset.order),history[45].id);
+        await page.locator('[data-order-product]').selectOption('fixture_pack');await page.locator('[data-order-kind]').selectOption('subscription');
+        assert.equal((await page.locator('tbody').innerText()).trim(),language?'No orders match these filters.':'没有符合筛选条件的订单。','With every order loaded, an empty result is final');
+        assert.equal(await page.locator('.list-more').isHidden(),true);
+        await page.locator('[data-order-kind]').selectOption('');await page.locator('[data-order-product]').selectOption('');
+        assert.equal(await page.locator('tbody tr:visible').count(),51);
         if(scale===2)await page.locator('main, main *').evaluateAll(nodes=>{const sizes=nodes.map(node=>parseFloat(getComputedStyle(node).fontSize));nodes.forEach((node,index)=>node.style.fontSize=`${sizes[index]*2}px`);});
         await page.screenshot({path:path.join(overviewDirectory,`${language||'zh'}-${width}-${scale*100}.png`),fullPage:true});
         const layout=await page.evaluate(()=>({fits:document.documentElement.scrollWidth<=innerWidth+1,overflow:[...document.querySelectorAll('body *')].filter(node=>{const box=node.getBoundingClientRect();return box.right>innerWidth+1&&!node.closest('.billing-orders-table-wrap')&&!node.closest('#r-menu');}).map(node=>({tag:node.tagName,class:node.className,right:node.getBoundingClientRect().right,position:getComputedStyle(node).position})).slice(0,10)}));

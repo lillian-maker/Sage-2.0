@@ -618,6 +618,22 @@ class BusinessFundingTests(BenchMixin, TransactionTestCase):
             store_runs.start_run(self.account, agent.code, key=key, idempotency_key='idem-shared')
         self.assertEqual(caught.exception.code, 'INSUFFICIENT_CREDITS')
 
+    def test_store_reservation_skips_batches_expiring_within_margin(self):
+        from .commerce.billing import reserve_credits, store_credit_batches
+        grant_credits(self.account, 'purchased', 'store-soon', '5', timezone.now() + timedelta(hours=3))
+        soon = str(CreditBatch.objects.get(account=self.account, source_key='store-soon').pk)
+        cutoff = timezone.now() + store_runs.EXPIRY_MARGIN
+        with transaction.atomic():
+            listed = lambda **kw: {str(batch.pk) for batch, _ in
+                                   store_credit_batches(self.account, shared_only=True, **kw)[4]}
+            self.assertIn(soon, listed())
+            self.assertNotIn(soon, listed(usable_after=cutoff))
+        # 10 shared Credits last past the margin; the 5 expiring in 3 hours cannot back a Store run.
+        with self.assertRaises(ValueError) as caught:
+            reserve_credits(self.account, 'store-margin-1', '12', shared_only=True, usable_after=cutoff)
+        self.assertEqual(str(caught.exception), 'INSUFFICIENT_CREDITS')
+        held = reserve_credits(self.account, 'store-margin-2', '12', shared_only=True)
+        self.assertEqual(float(held['quantity']), 12)
     def test_shared_limit_endpoint_requires_sensitive_confirmation(self):
         from .commerce.subscription_tests import EnterpriseManagementTests
         client = Client()

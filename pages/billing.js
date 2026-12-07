@@ -761,7 +761,7 @@
   // `seen` holds the id of every loaded row: offsets shift when new records
   // arrive, so an overlapping page must not repeat a row. Returns a function
   // that re-applies the window after the caller re-renders its rows.
-  function wireMore(scope, name, {next, seen, latest, fetchPage, append, rows}) {
+  function wireMore(scope, name, {next, seen, latest, fetchPage, append, rows, onSync}) {
     const box = scope.querySelector(`[data-${name}-more]`)?.closest('.list-more');
     if (!box) return () => {};
     const button = box.querySelector('button'), note = box.querySelector('[role="status"]');
@@ -776,6 +776,7 @@
         if (!done) { done = document.createElement('p'); done.className = 'list-more__done'; done.tabIndex = -1; box.after(done); }
         done.textContent = t(`已显示全部 ${list.length} 条`, `All ${list.length} shown`); done.hidden = false;
       } else if (done) done.hidden = true;
+      onSync?.(offset !== null);
       return list;
     };
     const focusFrom = first => {
@@ -1201,7 +1202,12 @@
           return firstRow;
         };
       }
-      const syncMore = wireMore(target,'orders',{next:first.next,seen,latest,fetchPage,append,rows:()=>overview?target.querySelectorAll('tbody tr'):target.querySelector(':scope > .record-list')?.children});
+      // With older orders still unread, an empty filter result is not final.
+      const onSync = overview ? unread => {
+        const cell = target.querySelector('tbody .billing-orders-empty');
+        if (cell && orders.length) cell.textContent = unread ? t('已显示的订单里没有符合条件的，点“显示更多”读取更早的订单。','None of the orders shown match. Select Show more to load older orders.') : t('没有符合筛选条件的订单。','No orders match these filters.');
+      } : null;
+      const syncMore = wireMore(target,'orders',{next:first.next,seen,latest,fetchPage,append,onSync,rows:()=>overview?target.querySelectorAll('tbody tr'):target.querySelector(':scope > .record-list')?.children});
       if (overview) target.querySelectorAll('[data-order-product],[data-order-kind]').forEach(select => select.addEventListener('change', syncMore));
       target.querySelector('[data-orders-refresh]').addEventListener('click', async () => {
         if (!latest()) return;

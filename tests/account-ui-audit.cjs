@@ -154,8 +154,8 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
       if (capturedTopupMode === 'missing-confirmation') topups[2].revoked_at=null;
       if (capturedTopupMode === 'duplicate') topups[1].id=topups[0].id;
       if (capturedTopupMode === 'unknown') topups[0].state='unrecognized';
-      return json({account_id:methodsWrongAccount ? one : capturedAccount,total:51,offset,
-        next_offset:offset === 0 ? 50 : null,can_edit:false,has_unbound_authorizations:true,automatic_topup_supported:false,
+      return json({account_id:methodsWrongAccount ? one : capturedAccount,total:2,offset,
+        next_offset:offset === 0 ? 1 : null,can_edit:false,has_unbound_authorizations:true,automatic_topup_supported:false,
         items:[{id:offset ? '66666666-6666-4666-8666-666666666666' : orderId,channel:offset ? 'card' : 'alipay',state:offset ? 'removed' : 'removing',
           removal_requested_at:'2026-10-01T01:00:00Z',removed_at:offset ? '2026-10-01T02:00:00Z' : null,
           subscriptions:[{id:subscriptionId,cancellation_state:offset ? 'completed' : 'processing'}],
@@ -166,7 +166,7 @@ const makeAccount = (id = one) => ({account:accounts.find(item => item.id === id
     if (path === '/api/billing/organization') {
       assert.equal(request.headers()['x-billing-account'],two);
       const offset = Number(new URL(request.url()).searchParams.get('offset') || 0);
-      return json({account_id:two,total_members:51,offset,next_offset:offset === 0 ? 50 : null,
+      return json({account_id:two,total_members:2,offset,next_offset:offset === 0 ? 1 : null,
         seat_count:2,assigned_seats:1,subscription_active:true,period_start:'2026-10-01T00:00:00Z',period_end:'2026-11-01T00:00:00Z',can_edit:false,
         members:[{id:offset+1,masked_identifier:offset ? 'z***@example.test' : 'f***@example.test',role:'member',active:true,
           seat_position:offset ? null : 1,shared_limit:offset ? '0' : '50',shared_used:'10',shared_reserved:'2'}]});
