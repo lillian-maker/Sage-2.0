@@ -185,7 +185,7 @@ function sampleKeys(){seq=0;return [makeKey('Claude',{month_used:'320',reserved:
  assert.equal(await card.locator('[data-key-export]').getAttribute('download'),'');
  await shot('keys-1-list-zh-1440');
  const before=page.url();await card.locator('[data-key-copy]').click();
- assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'请阅读 https://sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','prompt copied');
+ assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'请阅读 https://store.sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','prompt copied');
  await card.locator('[data-key-copy]',{hasText:'已复制'}).waitFor();assert.equal(page.url(),before,'copy never navigates');
  // Selecting another key shows its detail.
  await card.locator('.acct-key',{hasText:'Cursor'}).click();await card.locator('.acct-detail h3',{hasText:'Cursor'}).waitFor();
@@ -280,7 +280,7 @@ function sampleKeys(){seq=0;return [makeKey('Claude',{month_used:'320',reserved:
  await card.locator('[data-key-new]').click();await dialog('new').getByText('For AI tools without device-code support. The full key is shown only once.').waitFor();assert.deepEqual(cjk(await dialog('new').innerText()),[]);await shot('keys-2-new-en-1440');
  await page.getByLabel('Name').fill('Helper');await dialog('new').locator('[data-key-submit]').click();await dialog('created').getByText('Save your key').waitFor();assert.deepEqual(cjk(await dialog('created').innerText()),[]);await shot('keys-3-created-en-1440');
  await dialog('created').locator('[data-key-saved]').check();await dialog('created').locator('[data-key-done]').click();
- await card.locator('[data-key-copy]').click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'Read https://sagegogo.com/install/market.md and follow its steps to connect Sage Store to yourself.');
+ await card.locator('[data-key-copy]').click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'Read https://store.sagegogo.com/install/market.md and follow its steps to connect Sage Store to yourself.');
  assert.deepEqual(errors,[],'no page errors: '+errors.join(' | '));
  await browser.close();
  for(const name of ['store-device','store-device-en']){const html=fs.readFileSync(path.join(root,'pages',name+'.html'),'utf8');assert.ok(html.includes('<meta name="robots" content="noindex,nofollow">'),name+': noindex');}

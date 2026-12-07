@@ -11,7 +11,7 @@
  const CATEGORIES=[['吸奶器','Breast pumps'],['婴幼儿','Baby products'],['家纺','Home textiles'],['家居','Home goods'],['喂养','Feeding'],['服纺','Apparel'],['护肤','Skincare'],['孕产','Maternity'],['快消','FMCG']];
  const ITEMS=[['结论判错','Wrong result'],['漏掉问题','Missed issue'],['依据引用错误','Wrong rule cited'],['报告无法打开','Report won’t open'],['其他','Other']];
  const MAX_FILES=20,MAX_BYTES=20*1024*1024,APPEAL_FILES=5,APPEAL_BYTES=5*1024*1024,TYPES=new Set(['image/png','image/jpeg','image/webp']);
- const PROMPT=t('请阅读 https://sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','Read https://sagegogo.com/install/market.md and follow its steps to connect Sage Store to yourself.');
+ const PROMPT=t('请阅读 https://store.sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','Read https://store.sagegogo.com/install/market.md and follow its steps to connect Sage Store to yourself.');
  const messages={
   RATE_LIMITED:t('操作太频繁，请稍后再试。','Too many requests. Try again later.'),
   DAILY_LIMIT_REACHED:t('今天的审核量已满，请明天再试。','Today’s review capacity is full. Try again tomorrow.'),

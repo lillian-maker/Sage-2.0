@@ -593,7 +593,7 @@
  }
  // API key console for the active account: the owner manages keys; billing admins view and revoke.
  let closeKeyDialog=null,keysExpanded=false;
- const storePrompt=t('请阅读 https://sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','Read https://sagegogo.com/install/market.md and follow its steps to connect Sage Store to yourself.');
+ const storePrompt=t('请阅读 https://store.sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','Read https://store.sagegogo.com/install/market.md and follow its steps to connect Sage Store to yourself.');
  const keyNumber=value=>Number(value).toLocaleString(en?'en-US':'zh-CN',{maximumFractionDigits:2});
  const keyTime=value=>new Date(value).toLocaleString(en?'en-US':'zh-CN',{month:en?'short':'long',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  const keyDay=value=>new Date(value).toLocaleDateString(en?'en-US':'zh-CN',{month:en?'short':'long',day:'numeric'});

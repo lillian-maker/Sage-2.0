@@ -66,7 +66,7 @@ const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg'
  await page.setViewportSize({width:1440,height:1000});
  const before=page.url();
  await page.locator('#store-copy-prompt').click();
- assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'请阅读 https://sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','prompt copied');
+ assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'请阅读 https://store.sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','prompt copied');
  await page.locator('#store-copy-prompt').filter({hasText:'已复制'}).waitFor();
  assert.equal(page.url(),before,'copy never navigates');
  await page.locator('.store-tabs span[aria-disabled="true"]').first().click({force:true});

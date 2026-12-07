@@ -31,7 +31,7 @@
  }
  const copyButton=document.getElementById('store-copy-prompt');
  if(copyButton){
-  const prompt=t('请阅读 https://sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','Read https://sagegogo.com/install/market.md and follow its steps to connect Sage Store to yourself.');
+  const prompt=t('请阅读 https://store.sagegogo.com/install/market.md ，按里面的步骤把 Sage Store 接入你自己。','Read https://store.sagegogo.com/install/market.md and follow its steps to connect Sage Store to yourself.');
   const label=copyButton.innerHTML;let restore=null;
   copyButton.addEventListener('click',async()=>{
    let copied=false;

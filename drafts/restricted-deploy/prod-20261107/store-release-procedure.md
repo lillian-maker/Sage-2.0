@@ -30,8 +30,9 @@
 - **新卷**：app 挂载 `store_files:/app/store-files`（上传图片、申诉附图、报告图片，30 天后由 `store_cleanup` 删除）。`compose up` 时自动创建，镜像里该目录属 10001、权限 700。回滚和以后的更新都不要删这个卷；`pg_dump` 备份不含它，文件只保留 30 天，丢失时运行记录与账目仍在，只是图片打不开。
 - **web 容器**：`/tmp` 由 32 MB 改为 128 MB、内存上限由 128 MB 改为 256 MB（nginx 先把上传请求体收进 `/tmp`，再交给应用，避免慢速上传占住应用 worker）。
 - **web 容器 nginx**（`docker-nginx.conf`，随镜像发布）：`/api/store/files` 请求体上限 21 MB（一张图最多 20 MB）、`/mcp/v1` 29 MB（`sage_upload` 最多 28 MB），其他路径仍是 3 MB；放行 `/oauth/device`、`/oauth/token`；`/mcp/v1` 透传 `Authorization`；`/install/market.md` 以 `text/markdown; charset=utf-8` 提供。
-- **宿主 nginx**（`prod-20261107/nginx-sagegogo.conf`）**要改**：新增 `location = /api/store/files`（21 MB）与 `location = /mcp/v1`（29 MB），反代设置与 `location /` 相同。在维护窗口内替换 `/etc/nginx/conf.d/sagegogo.com.conf`，`nginx -t` 通过后 `systemctl reload nginx`；替换前备份原文件。
-- **环境变量**：设备授权页链接与 MCP 地址取已有的 `SITE_URL`，没配时为 `https://sagegogo.com`。`SAGE_STORE_FILE_ROOT` 已写进 `compose.yaml`，不用另配。
+- **宿主 nginx**（`prod-20261107/nginx-sagegogo.conf`）**要改**：新增 `location = /api/store/files`（21 MB）与 `location = /mcp/v1`（29 MB），反代设置与 `location /` 相同。同一文件新增 `store.sagegogo.com` 的 80 / 443 两个 server 块：只放行 `/mcp/v1`（29 MB）、`/oauth/device`、`/oauth/token`、`/install/market.md`，反代到 `127.0.0.1:9444` 时把 `Host` 改写为 `sagegogo.com`（容器网关和应用只认主域名，镜像与 `SAGE_ALLOWED_HOSTS` 都不用改），其他路径 301 回 `https://sagegogo.com`。在维护窗口内替换 `/etc/nginx/conf.d/sagegogo.com.conf`，`nginx -t` 通过后 `systemctl reload nginx`；替换前备份原文件。
+- **store.sagegogo.com 证书**（新增，替换 nginx 文件之前完成）：DNS 已指向本机。新签一张 SAN 为 `store.sagegogo.com` 的证书，放到 `/etc/sage/tls/store.sagegogo.com.fullchain.pem` 与 `/etc/sage/tls/store.sagegogo.com.key`（权限同现有证书）。证书没到位时 `nginx -t` 会失败，不要 reload。
+- **环境变量**：设备授权页、Key 管理页、充值页等网页链接取已有的 `SITE_URL`，没配时为 `https://sagegogo.com`；AI 工具调用的地址（MCP、设备码授权、接入说明）取 `SAGE_STORE_PUBLIC_URL`，没配时为 `https://store.sagegogo.com`，生产不用另配。`SAGE_STORE_FILE_ROOT` 已写进 `compose.yaml`，不用另配。
 - **内容审核工作台**（生产地址 `https://ca.luteos.com/mcp`；拿到服务 Key 后才接）：
   1. 服务 Key（`key_id.secret`，必须是 `auth_mode=hmac` 的 Key；只认 `Authorization` 的静态 Key 会让每个客户账户都被拒）写进 `SAGE_DOCKER_SECRETS_DIR/auth_credentials.json` 的 `SAGE_STORE_REVIEW_KEY`（文件属 10001:10001、权限 0400，同 `compose.auth.yaml` 说明）；
   2. `deployment.env` 取消注释 `SAGE_STORE_REVIEW_MCP_URL=https://ca.luteos.com/mcp`、`SAGE_STORE_EGRESS_HOSTS=ca.luteos.com`（公网 HTTPS 443；出网代理不放行内网地址）；
@@ -52,11 +53,14 @@
 
 | 检查 | 预期 |
 |---|---|
-| `GET /install/market.md` | 200，`Content-Type: text/markdown; charset=utf-8` |
+| `GET /install/market.md` | 200，`Content-Type: text/markdown; charset=utf-8`；文中 MCP 与授权地址都是 `https://store.sagegogo.com/...` |
 | `GET /pages/store.html`、`/pages/store-developers.html`、`/pages/store-device.html`、`/pages/store-run.html`、`/pages/store-confirm.html` 及英文页 | 200 |
 | `POST /oauth/device`（JSON：`{"client_name":"验收"}`） | 200，返回 8 位 `user_code`、`verification_uri` 指向 `https://sagegogo.com/pages/store-device.html`、`expires_in` 900、`interval` 5 |
 | `POST /oauth/token`（上一步的 `device_code`，未确认） | 400，`authorization_pending` |
-| `POST /mcp/v1` 不带 Key、或带无效 Key | 401，`KEY_INVALID`，附 Key 管理页与安装说明地址 |
+| `POST /mcp/v1` 不带 Key、或带无效 Key | 401，`KEY_INVALID`，附 Key 管理页（`https://sagegogo.com/pages/profile.html#api-keys`）与安装说明地址（`https://store.sagegogo.com/install/market.md`） |
+| 宿主上 `curl --resolve store.sagegogo.com:443:127.0.0.1` 依次请求 `GET /install/market.md`、`POST /oauth/device`、`POST /mcp/v1`（无 Key） | 证书校验通过；结果分别与上面三行相同 |
+| 同上请求 `GET https://store.sagegogo.com/pages/store.html` | 301 到 `https://sagegogo.com/pages/store.html` |
+| `curl -I http://store.sagegogo.com/install/market.md` | 301 到 `https://store.sagegogo.com/install/market.md` |
 | `POST /api/store/files` 未登录、请求体 4 MB | 401 或 403（不是 413：说明两层 nginx 的上限都已放宽） |
 | `POST /api/store/files` 请求体 22 MB | 413 |
 | 登录后打开 个人设置 › API Key、运行记录、待验收与申诉 | 页面正常，未建 Key 时显示空状态，运行记录为空 |
@@ -70,7 +74,7 @@
 ## 4. 回滚
 
 - 换回上一版 `SAGE_IMAGE_TAG` 重建 app/web 容器即可；新增 17 张表留在库里，旧版本不读，不影响运行。
-- 回滚时先注释掉 `/etc/cron.d/sage-prod` 里两条 Store 定时任务（旧版本没有这两个命令，会每分钟报错）；宿主 nginx 可保留新文件（只放宽两个路径的上限），也可换回备份。
+- 回滚时先注释掉 `/etc/cron.d/sage-prod` 里两条 Store 定时任务（旧版本没有这两个命令，会每分钟报错）；宿主 nginx 可保留新文件（只放宽两个路径的上限、新增 store 子域名入口，旧版本照常可用），也可换回备份。
 - 不要回滚迁移删表，不要删 `store_files` 卷；已发出的 Key 在旧版本下自然不可用。
 - 回滚前若有运行处于“运行中”，预留的 credits 会留在预留状态，重新上线后 `store_runs_sync` 会继续处理；需要立即释放时报 LL。
 - 数据库有新写入后，不得用更新前的备份直接覆盖。

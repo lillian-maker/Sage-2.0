@@ -8,6 +8,7 @@ import secrets
 import uuid
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.exceptions import RequestDataTooBig
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -19,7 +20,7 @@ from django.views.decorators.debug import sensitive_variables
 from .http import client_ip, error
 from .models import (AuditEvent, BillingAccount, Membership, StoreAccountBudget, StoreApiKey,
                      StoreDeviceAuth, StoreKeyCall, StoreWorkflow)
-from .store import WORKFLOW_CATALOG, _site_url
+from .store import WORKFLOW_CATALOG, _https_origin, _site_url
 
 KEY_LIMIT = 20
 VALIDITY_DAYS = (90, 180, 365)
@@ -43,8 +44,20 @@ def site():
     return _site_url() or 'https://sagegogo.com'
 
 
+def store_public():
+    return _https_origin(getattr(settings, 'STORE_PUBLIC_URL', '')) or 'https://store.sagegogo.com'
+
+
 def mcp_url():
-    return site() + '/mcp/v1'
+    return store_public() + '/mcp/v1'
+
+
+def install_url():
+    return store_public() + '/install/market.md'
+
+
+def cross_site(origin):
+    return bool(origin) and origin not in (site(), store_public())
 
 
 def key_hash(full):
@@ -607,8 +620,7 @@ def _form(request):
 
 
 def _cross_site(request):
-    origin = request.headers.get('Origin')
-    return bool(origin) and origin != site()
+    return cross_site(request.headers.get('Origin'))
 
 
 @csrf_exempt

@@ -223,6 +223,8 @@ OPERATIONS_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_OPERATIONS_SMS_TEMPLATE_
 OPERATIONS_SMS_RECIPIENT = os.environ.get('SAGE_OPERATIONS_SMS_RECIPIENT', '')
 # Sage Store launch notices stay closed until each template is filed and approved.
 SITE_URL = os.environ.get('SAGE_SITE_URL', 'https://sagegogo.com/')
+# What AI tools call (remote MCP, device grant, install guide). Account pages stay on SITE_URL.
+STORE_PUBLIC_URL = os.environ.get('SAGE_STORE_PUBLIC_URL', 'https://store.sagegogo.com')
 STORE_LAUNCH_SMS_TEMPLATE_ID = os.environ.get('SAGE_STORE_LAUNCH_SMS_TEMPLATE_ID', '')
 STORE_LAUNCH_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_STORE_LAUNCH_SMS_TEMPLATE_APPROVED') == '1'
 STORE_LAUNCH_SES_TEMPLATE_ID = os.environ.get('SAGE_STORE_LAUNCH_SES_TEMPLATE_ID', '')

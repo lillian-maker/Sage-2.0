@@ -2,6 +2,11 @@
 
 独立中英文官网，并承接 WorldPilot 数字员工设计素材；不替代已有 Sage 仓库。
 
+## Sage Store 对外地址换子域名 store.sagegogo.com · 2026-12-07
+
+- AI 工具调用的地址改为子域名：复制的提示词与 MCP `instructions` 指向 `https://store.sagegogo.com/install/market.md`；接入说明里设备码授权（`/oauth/device`、`/oauth/token`）与远程 MCP（`/mcp/v1`）写子域名；`/oauth/token` 返回的 `mcp_url`、401 的 `install_url` 同步。网页、登录、设备授权页、Key 管理页、充值页仍在 `sagegogo.com`，不做整站搬迁，不跨域共享登录（取代下方 12-05 条目中的安装地址）。
+- 新增环境变量 `SAGE_STORE_PUBLIC_URL`（默认 `https://store.sagegogo.com`，只接受 https 源，配错回落默认值）；`SAGE_SITE_URL` 仍只管网页链接。设备码与 MCP 端点接受来自主站和子域名的 `Origin`，其他来源照旧拒绝。
+- 宿主 nginx（`drafts/restricted-deploy/prod-20261107/nginx-sagegogo.conf`）新增 `store.sagegogo.com` 的 80 / 443 server 块，只放行上述四个路径，反代时把 `Host` 改写为 `sagegogo.com`，其他路径 301 回主站；容器镜像与 `SAGE_ALLOWED_HOSTS` 不变。上线前需给子域名签证书，步骤见 `store-release-procedure.md`。
 ## Sage Store 网页端 M1（目录、详情、需求登记、上架通知） · 2026-12-05
 
 - 新增 Store 目录页 `src/pages/store.html` 与五个工作流详情页（`store-content-review`、`store-storyboard`、`store-data-collect`、`store-ad-diagnosis`、`store-viral-remake`），英文页由构建生成；脚本与样式在 `src/pages/store.js`、`src/pages/store.css`。五个工作流现在都是"筹备中"，价格全部是占位价，只能登记需求，不能试用或购买。卡片和详情不显示来源；目录筛选只有场景、计价、状态。

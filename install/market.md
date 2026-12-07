@@ -28,7 +28,7 @@ description: 接入 Sage Store 的按结果计费出海工作流（工业级内�
 1. 发起授权，`client_name` 填你自己的名字（例如 Codex、Claude Code），1–60 个字符：
 
    ```
-   POST https://sagegogo.com/oauth/device
+   POST https://store.sagegogo.com/oauth/device
    Content-Type: application/x-www-form-urlencoded
 
    client_name=Codex
@@ -41,7 +41,7 @@ description: 接入 Sage Store 的按结果计费出海工作流（工业级内�
 3. 每隔 `interval` 秒轮询一次，直到拿到 Key：
 
    ```
-   POST https://sagegogo.com/oauth/token
+   POST https://store.sagegogo.com/oauth/token
    Content-Type: application/x-www-form-urlencoded
 
    grant_type=urn:ietf:params:oauth:grant-type:device_code&device_code=<device_code>
@@ -64,7 +64,7 @@ description: 接入 Sage Store 的按结果计费出海工作流（工业级内�
 
 ## 第二步：配置远程 MCP
 
-- 地址：`https://sagegogo.com/mcp/v1`
+- 地址：`https://store.sagegogo.com/mcp/v1`
 - 传输方式：Streamable HTTP（只用 POST，返回 JSON）
 - 鉴权：请求头 `Authorization: Bearer <你的 Key>`
 
@@ -75,7 +75,7 @@ description: 接入 Sage Store 的按结果计费出海工作流（工业级内�
   "mcpServers": {
     "sage-store": {
       "type": "http",
-      "url": "https://sagegogo.com/mcp/v1",
+      "url": "https://store.sagegogo.com/mcp/v1",
       "headers": { "Authorization": "Bearer <你的 Key>" }
     }
   }

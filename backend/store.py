@@ -30,7 +30,11 @@ NOTICE_COUNTERS = ('eligible_sms', 'eligible_email', 'sent', 'failed', 'waiting_
 
 def _site_url():
     """Public https origin used in notice links; invalid configuration closes the channel."""
-    url = str(getattr(settings, 'SITE_URL', ''))
+    return _https_origin(getattr(settings, 'SITE_URL', ''))
+
+
+def _https_origin(url):
+    url = str(url)
     try:
         parsed = urlsplit(url)
     except ValueError:

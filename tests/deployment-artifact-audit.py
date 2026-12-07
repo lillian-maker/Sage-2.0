@@ -34,8 +34,12 @@ def main():
 
     host_nginx = contents(PROD / 'nginx-sagegogo.conf')
     access_log = 'access_log /var/log/nginx/sagegogo-access.log sage_edge;'
-    assert host_nginx.count(access_log) == 2
-    assert host_nginx.count('error_log  /var/log/nginx/sagegogo-error.log crit;') == 2
+    assert host_nginx.count(access_log) == 4
+    assert host_nginx.count('error_log  /var/log/nginx/sagegogo-error.log crit;') == 4
+    store_edge = host_nginx[host_nginx.index('server_name store.sagegogo.com;\n\n'):]
+    assert store_edge.count('proxy_set_header Host sagegogo.com;') == 2
+    assert 'proxy_set_header Host $host;' not in store_edge
+    assert 'return 301 https://sagegogo.com$request_uri;' in store_edge
 
     gateway = contents(DEPLOY / 'docker-nginx.conf')
     assert 'absolute_redirect off;' in gateway

@@ -8,12 +8,12 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from .models import (AuditEvent, BillingAccount, Membership, StoreApiKey, StoreDemandSignup,
                      StoreDeviceAuth, StoreKeyCall, StoreWorkflow)
-from .store_keys import DEVICE_GRANT, KEY_LIMIT
+from .store_keys import DEVICE_GRANT, KEY_LIMIT, install_url, mcp_url, site
 
 FULL_KEY = re.compile(r'sk-sage-[0-9a-f]{4}-[a-z2-7]{32}')
 TOOLS = ['sage_search', 'sage_describe', 'sage_upload', 'sage_quote', 'sage_run', 'sage_provide_input',
@@ -169,6 +169,8 @@ class KeyConsoleTests(StoreKeyBase):
         response = self.mcp(first['key'], 'ping')
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()['error']['data']['code'], 'KEY_INVALID')
+        self.assertEqual((response.json()['error']['data']['keys_url'], response.json()['error']['data']['install_url']),
+                         ('https://sagegogo.com/pages/profile.html#api-keys', 'https://store.sagegogo.com/install/market.md'))
         self.assertIn('invalid_token', response['WWW-Authenticate'])
         self.assertEqual(self.mcp(second['key'], 'ping').status_code, 200)
         self.assertEqual(self.post(f"/api/store/keys/{first['item']['id']}/revoke", {}).status_code, 404)
@@ -260,7 +262,7 @@ class DeviceGrantTests(StoreKeyBase):
         self.assertRegex(body['access_token'], FULL_KEY)
         self.assertEqual(body['access_token'][:17] + '…' + body['access_token'][-4:], item['display'])
         self.assertEqual((body['token_type'], body['key_name'], body['mcp_url']),
-                         ('Bearer', 'Codex', 'https://sagegogo.com/mcp/v1'))
+                         ('Bearer', 'Codex', 'https://store.sagegogo.com/mcp/v1'))
         self.assertEqual(StoreApiKey.objects.get().key_hash, hashlib.sha256(body['access_token'].encode()).hexdigest())
         self.assertEqual(self.mcp(body['access_token'], 'ping').status_code, 200)
         self.assertEqual(self.poll(started['device_code']).json()['error'], 'invalid_grant')
@@ -296,6 +298,8 @@ class DeviceGrantTests(StoreKeyBase):
         self.assertEqual(Client().get('/oauth/device').status_code, 405)
         cross = form('/oauth/device', {'client_name': 'x'}, HTTP_ORIGIN='https://evil.example')
         self.assertEqual(cross.status_code, 400)
+        for origin in ('https://sagegogo.com', 'https://store.sagegogo.com'):
+            self.assertEqual(form('/oauth/device', {'client_name': 'x'}, HTTP_ORIGIN=origin).status_code, 200)
         json_start = Client().post('/oauth/device', json.dumps({'client_name': 'Claude Code'}),
                                    content_type='application/json')
         self.assertEqual(json_start.status_code, 200)
@@ -370,6 +374,7 @@ class RemoteMcpTests(StoreKeyBase):
         result = response.json()['result']
         self.assertEqual((result['protocolVersion'], result['serverInfo']['name']), ('2025-03-26', 'sage-store'))
         self.assertIn('tools', result['capabilities'])
+        self.assertTrue(result['instructions'].endswith('https://store.sagegogo.com/install/market.md'))
         self.assertEqual(self.mcp(self.key, 'initialize', {'protocolVersion': '1999-01-01'}).json()['result'][
             'protocolVersion'], '2025-06-18')
         self.assertEqual(self.mcp(self.key, 'notifications/initialized', id_=None).status_code, 202)
@@ -383,6 +388,7 @@ class RemoteMcpTests(StoreKeyBase):
         self.assertEqual(Client().post('/mcp/v1', '{', content_type='application/json').json()['error']['code'], -32700)
         cross = self.mcp(self.key, 'ping', HTTP_ORIGIN='https://evil.example')
         self.assertEqual(cross.status_code, 403)
+        self.assertEqual(self.mcp(self.key, 'ping', HTTP_ORIGIN='https://store.sagegogo.com').status_code, 200)
         self.assertEqual(self.mcp(self.key, 'tools/call', {'name': 'sage.search'}).json()['error']['code'], -32602)
         self.assertEqual(self.mcp('sk-sage-0000-' + 'a' * 32, 'ping').status_code, 401)
 
@@ -462,8 +468,19 @@ class InstallGuideTests(TestCase):
         for name in TOOLS:
             self.assertIn('`' + name + '`', text)
         self.assertNotRegex(text, r'sage\.[a-z]')
-        for url in ('https://sagegogo.com/mcp/v1', 'https://sagegogo.com/oauth/device',
-                    'https://sagegogo.com/oauth/token', DEVICE_GRANT):
+        for url in ('https://store.sagegogo.com/mcp/v1', 'https://store.sagegogo.com/oauth/device',
+                    'https://store.sagegogo.com/oauth/token', DEVICE_GRANT,
+                    'https://sagegogo.com/pages/profile.html#api-keys'):
             self.assertIn(url, text)
+        self.assertNotRegex(text, r'https://sagegogo\.com/(mcp|oauth)/')
         self.assertNotRegex(text, r'sk-sage-[0-9a-f]{4}-[a-z2-7]{8}')
         self.assertIn('不要替用户登记', text)
+
+    def test_public_store_origin_is_configurable(self):
+        with override_settings(STORE_PUBLIC_URL='https://store.example.test/'):
+            self.assertEqual((mcp_url(), install_url()),
+                             ('https://store.example.test/mcp/v1', 'https://store.example.test/install/market.md'))
+            self.assertEqual(site(), 'https://sagegogo.com')
+        for unsafe in ('http://store.sagegogo.com', 'https://store.sagegogo.com/?x=1', ''):
+            with override_settings(STORE_PUBLIC_URL=unsafe):
+                self.assertEqual(mcp_url(), 'https://store.sagegogo.com/mcp/v1')

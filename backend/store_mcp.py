@@ -15,8 +15,8 @@ from . import store_catalog, store_runs, store_web
 from .http import client_ip
 from .models import StoreApiKey, StoreKeyCall, StoreRun, StoreWorkflow
 from .store import WORKFLOW_CATALOG
-from .store_keys import (KEY_PATTERN, account_balance, budget_dict, key_hash, month_reserved, month_spent, site,
-                         usable)
+from .store_keys import (KEY_PATTERN, account_balance, budget_dict, cross_site, install_url, key_hash,
+                         month_reserved, month_spent, site, usable)
 
 logger = logging.getLogger('sage')
 PROTOCOL_VERSIONS = ('2025-06-18', '2025-03-26', '2024-11-05')
@@ -27,9 +27,10 @@ MAX_BODY = 8192
 MAX_UPLOAD_BODY = 28 * 1024 * 1024
 _ORDER = {slug: index for index, (slug, _, _) in enumerate(WORKFLOW_CATALOG)}
 
-INSTRUCTIONS = ('Sage Store 提供按结果计费的出海工作流。运行前必须先调用 sage_quote 报价，把预计消耗和上限告诉用户，'
-                '用户同意后才能调用 sage_run；超出单次上限时把网页确认链接交给用户。完整说明：'
-                'https://sagegogo.com/install/market.md')
+
+def _instructions():
+    return ('Sage Store 提供按结果计费的出海工作流。运行前必须先调用 sage_quote 报价，把预计消耗和上限告诉用户，'
+            '用户同意后才能调用 sage_run；超出单次上限时把网页确认链接交给用户。完整说明：' + install_url())
 
 
 def _schema(properties=None, required=()):
@@ -341,7 +342,7 @@ def _authenticate(request):
 def _unauthorized(id_):
     return _rpc_error(id_, -32001, 'KEY_INVALID: Key 无效、过期或已吊销。', {
         'code': 'KEY_INVALID', 'keys_url': _keys_page('zh'),
-        'install_url': 'https://sagegogo.com/install/market.md'}, status=401,
+        'install_url': install_url()}, status=401,
         headers={'WWW-Authenticate': 'Bearer realm="sage-store", error="invalid_token"'})
 
 
@@ -351,8 +352,7 @@ def mcp(request):
         response = HttpResponse(status=405)
         response['Allow'] = 'POST'
         return response
-    origin = request.headers.get('Origin')
-    if (origin and origin != site()) or request.GET:
+    if cross_site(request.headers.get('Origin')) or request.GET:
         return _rpc_error(None, -32600, 'Request rejected.', status=403)
     try:
         declared = int(request.META.get('CONTENT_LENGTH') or 0)
@@ -394,7 +394,7 @@ def mcp(request):
         return _rpc(id_, {'protocolVersion': requested if requested in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
                           'capabilities': {'tools': {'listChanged': False}},
                           'serverInfo': {'name': 'sage-store', 'title': 'Sage Store', 'version': '1.0.0'},
-                          'instructions': INSTRUCTIONS})
+                          'instructions': _instructions()})
     if method == 'ping':
         return _rpc(id_, {})
     if method == 'tools/list':
