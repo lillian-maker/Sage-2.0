@@ -35,7 +35,7 @@
 - **内容审核工作台**（生产地址 `https://ca.luteos.com/mcp`；拿到服务 Key 后才接）：
   1. 服务 Key（`key_id.secret`，必须是 `auth_mode=hmac` 的 Key；只认 `Authorization` 的静态 Key 会让每个客户账户都被拒）写进 `SAGE_DOCKER_SECRETS_DIR/auth_credentials.json` 的 `SAGE_STORE_REVIEW_KEY`（文件属 10001:10001、权限 0400，同 `compose.auth.yaml` 说明）；
   2. `deployment.env` 取消注释 `SAGE_STORE_REVIEW_MCP_URL=https://ca.luteos.com/mcp`、`SAGE_STORE_EGRESS_HOSTS=ca.luteos.com`（公网 HTTPS 443；出网代理不放行内网地址）；
-  3. compose 命令与 `sage-prod-cron.sh` 的文件列表都加上 `-f compose.store.yaml`。
+  3. `deployment.env` 的 `SAGE_COMPOSE_OVERLAYS` 加 `store`（`sage-compose.sh` 会把 `compose.store.yaml` 放在最后；cron 包装同样经它执行）。
   - 没接之前：网页和 AI 工具发起的运行在提交时失败，预留的 credits 全部退回，页面显示“运行失败 · 未扣 credits”；目录、报价、API Key、设备授权都正常。工作流仍是“筹备中”，只有内测名单（`store_beta`）里的账户能报价。
 - **申诉结论短信 / 邮件**：模板 ID 由 `compose.store.yaml` 传入，审批标记保持 `"0"`；审批前只发站内通知。短信与邮件的实际发送依赖 `process_notifications`，它在 `/etc/cron.d/sage-prod` 里仍是注释（阶段 E 接通通知渠道后启用）。
 - **定时任务**：在 `/etc/cron.d/sage-prod` 追加两行（经 `sage-prod-cron.sh`，自带 flock 防重入）：
