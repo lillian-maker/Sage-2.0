@@ -82,6 +82,8 @@ FAILED (failures=18, skipped=51)
 - 生产 IdP 连接器：**未做管理台回读**，但已通过备份恢复演练回读 `connectors` 行数与内容指纹；配置项是否可用（真实发信/发短信）仍未验证。
 - 备份与 `SECRET_VAULT_KEK` 恢复演练：**已完成并通过**，见第 5 节。D9 的这条硬门禁不再是「无记录」。注意演练暴露了门禁措辞本身的问题：KEK 目前不参与任何凭据保护。
 - G5 六项（App 登录／刷新／登出撤销／token 过期／audience 错／issuer 错）：仅在 staging tenant 验过 scope 签发与撤销，生产 native client、`https://api.sagegogo.com` audience 未建。
+
+改名后重跑 staging 端到端的前置约束（2026-12-08 只读实测，`sage-logto-staging-logto-db-1`）：staging tenant 的 `connectors` 只有 **1 条 `simple-mail-transfer-protocol`（SES，config 2268 字符）没有任何 SMS 连接器**；`users` 2 行，`primary_email`／`primary_phone` 全为空。所以 staging 侧目前**只能走邮箱验证码**，要按手机号跑就得先给 staging 加 `http-sms` 连接器（一次写入）。web client `qm3ykssujwpv0jvt14abv` 的回调已随改名更新：`webUri=https://staging.sagegogo.com`、`redirectUris=[…/api/auth/oidc/callback]`、`postLogoutRedirectUris=[https://staging.sagegogo.com/]`（读自 `oidc_client_metadata`，secret 字段未取）。生产 tenant 对比：`users=4`、其中 `primary_phone` 非空 3 行、`with_email=0`——生产只跑通了手机号这条路。
 - G3 短信：**配置已就绪**（更正 2026-12-08 的旧说法）。生产侧 `http-sms` 连接器实例 `rp1bjjwstqb1` 带 `authorization`，主机 webhook 容器 env 有 SDKAppID、签名与四个模板号。仍未验证的是「生产真的发出过一条验证码」——修复日志那轮只做了空体探测（`200 skipped`），不触碰腾讯云。
 
 ## 4. 待执行验收单（命令，尚无输出即未运行）
