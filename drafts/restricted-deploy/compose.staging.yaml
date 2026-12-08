@@ -41,6 +41,12 @@ x-app: &app
     SAGE_OIDC_REDIRECT_URI: https://staging.sagegogo.com/api/auth/oidc/callback
     SAGE_OIDC_POST_LOGOUT_REDIRECT_URI: https://staging.sagegogo.com/
     SAGE_OIDC_SCOPE: openid profile email phone
+    # The desktop audience is a Logto API-resource indicator (RFC 8707), never a resolvable host.
+    SAGE_DESKTOP_OIDC_ISSUER: https://auth.staging.sagegogo.com/oidc
+    SAGE_DESKTOP_OIDC_JWKS_URI: https://auth.staging.sagegogo.com/oidc/jwks
+    SAGE_DESKTOP_OIDC_AUDIENCE: https://api.staging.sagegogo.com
+    SAGE_DESKTOP_OIDC_CLIENT_ID: h3z9wxgeo56lpp5wz389l
+    SAGE_DESKTOP_OIDC_SCOPE: desktop.commerce.read
     SAGE_AUTH_LEGACY_LOGIN_ENABLED: "0"
     SAGE_ACCOUNT_DELETION_ENABLED: "0"
   networks: [backend, edge]

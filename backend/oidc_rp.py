@@ -44,10 +44,15 @@ NAME_MAX_LENGTH = 150
 
 
 class OidcFailure(Exception):
-    """Named failure; never carries provider text or tokens."""
+    """Named failure; never carries provider text or tokens.
 
-    def __init__(self, code):
+    `stage` is a fixed internal label used only for server-side logging so a
+    fail-closed rejection can be told apart without leaking anything to the browser.
+    """
+
+    def __init__(self, code, stage=None):
         self.code = code
+        self.stage = stage
         super().__init__(code)
 
 
@@ -140,13 +145,13 @@ def _jwk_pem(key):
 def _jwt_header(raw):
     parts = raw.split('.')
     if len(parts) != 3:
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'header')
     try:
         header = json.loads(_b64url_decode(parts[0]).decode('utf-8'))
     except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise OidcFailure('OIDC_REJECTED') from exc
+        raise OidcFailure('OIDC_REJECTED', 'header') from exc
     if not isinstance(header, dict):
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'header')
     return header
 
 
@@ -290,43 +295,43 @@ def _exchange_code(code, verifier, discovery):
         response = requests.post(discovery['token_endpoint'], data=data, auth=auth,
             timeout=HTTP_TIMEOUT_SECONDS, allow_redirects=False)
         if response.status_code != 200 or len(response.content) > MAX_DOCUMENT_BYTES:
-            raise OidcFailure('OIDC_REJECTED')
+            raise OidcFailure('OIDC_REJECTED', 'exchange_status')
         document = response.json()
     except OidcFailure:
         raise
     except (requests.RequestException, ValueError, TypeError) as exc:
         raise OidcFailure('OIDC_UNAVAILABLE') from exc
     if not isinstance(document, dict):
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'exchange_shape')
     token = document.get('id_token')
     if not isinstance(token, str) or not token or len(token) > MAX_ID_TOKEN_BYTES:
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'exchange_token')
     return token
 
 
 def _verify_id_token(raw, flow, discovery):
     header = _jwt_header(raw)
     if header.get('alg') not in ('RS256', 'ES256', 'ES384'):
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'alg')
     jwks = _fetch_json(discovery['jwks_uri'], max_bytes=MAX_DOCUMENT_BYTES)
     keys = jwks.get('keys')
     if not isinstance(keys, list) or not keys or len(keys) > MAX_JWKS_KEYS:
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'jwks')
     certs = {}
     for key in keys:
         parsed = _jwk_pem(key)
         if parsed is not None:
             certs[parsed[0]] = parsed[1]
     if not certs:
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'jwks')
     try:
         claims = google_jwt.decode(raw, certs=certs, audience=None, clock_skew_in_seconds=60)
     except (google_exceptions.GoogleAuthError, ValueError, TypeError) as exc:
-        raise OidcFailure('OIDC_REJECTED') from exc
+        raise OidcFailure('OIDC_REJECTED', 'decode') from exc
     if not isinstance(claims, dict):
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'claims')
     if not isinstance(claims.get('iss'), str) or not constant_time_compare(claims['iss'], settings.OIDC_ISSUER):
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'iss')
     audience = claims.get('aud')
     if isinstance(audience, str):
         audience_ok = constant_time_compare(audience, settings.OIDC_CLIENT_ID)
@@ -335,15 +340,15 @@ def _verify_id_token(raw, flow, discovery):
     else:
         audience_ok = False
     if not audience_ok:
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'aud')
     if 'azp' in claims and (not isinstance(claims['azp'], str) or
             not constant_time_compare(claims['azp'], settings.OIDC_CLIENT_ID)):
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'azp')
     nonce = claims.get('nonce')
     if not isinstance(nonce, str) or not constant_time_compare(digest(nonce), flow['nonce_digest']):
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'nonce')
     if not isinstance(claims.get('sub'), str) or not SUBJECT_PATTERN.fullmatch(claims['sub']):
-        raise OidcFailure('OIDC_REJECTED')
+        raise OidcFailure('OIDC_REJECTED', 'sub')
     return claims
 
 
@@ -404,6 +409,8 @@ def callback(request):
         claims = _verify_id_token(raw_id_token, flow, discovery)
     except OidcFailure as exc:
         code_name = 'unavailable' if exc.code == 'OIDC_UNAVAILABLE' else 'rejected'
+        logger.warning('oidc_callback_rejected stage=%s code=%s request_id=%s',
+                       exc.stage or 'provider', exc.code, request.request_id)
         return _flow_error(request, code_name, language)
 
     verified_email = claims.get('email') if claims.get('email_verified') is True else None
@@ -427,6 +434,7 @@ def callback(request):
                 request_id=request.request_id)
             request.session[ID_TOKEN_SESSION_KEY] = raw_id_token
     except IdentityLinkError as exc:
+        logger.warning('oidc_callback_link_refused ref=%s request_id=%s', exc.code, request.request_id)
         return _flow_error(request, _link_error_code(exc.code).lower().replace('oidc_', ''), language)
     except DatabaseError:
         django_logout(request)
