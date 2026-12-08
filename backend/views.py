@@ -519,6 +519,7 @@ def _api_request(request, path):
         'billing/organization/usage': ('GET',),
         'billing/organization/members/remove': ('POST',),
         'billing/organization/members/role': ('POST',),
+        'billing/organization/members/shared-limit': ('POST',),
         'billing/organization/seats/assignment': ('POST',),
         'billing/organization/invitations': ('GET', 'POST'),
         'billing/organization/invitations/revoke': ('POST',),
@@ -530,6 +531,10 @@ def _api_request(request, path):
         'billing/my-usage': ('GET',),
         'billing/purchase-quotes': ('POST',),
         'billing/purchase-catalog': ('GET',),
+        'store/workflows': ('GET',), 'store/signups': ('POST',),
+        'store/keys': ('GET', 'POST'), 'store/budget': ('POST',),
+        'store/device': ('GET',), 'store/device/account': ('GET',),
+        'store/device/confirm': ('POST',), 'store/device/deny': ('POST',),
     }
     methods = routes.get(path)
     if path.startswith('billing/orders/'):
@@ -546,6 +551,9 @@ def _api_request(request, path):
         methods = ('GET',)
     if re.fullmatch(r'billing/orders/[^/]+/refunds', path):
         methods = ('POST',)
+    store_key = re.fullmatch(r'store/keys/([^/]+)/(update|rotate|revoke|calls)', path)
+    if store_key:
+        methods = ('GET',) if store_key.group(2) == 'calls' else ('POST',)
     if methods and request.method not in methods:
         result = error(request, 'METHOD_NOT_ALLOWED', 405)
         result['Allow'] = ', '.join(methods)
@@ -610,8 +618,31 @@ def _api_request(request, path):
             return JsonResponse(result)
         if path.startswith('payments/webhooks/'):
             return error(request, 'CHANNEL_UNAVAILABLE', 503)
+        if path == 'store/workflows':
+            from . import store
+            return store.workflows(request)
+        if path == 'store/signups':
+            if not request.user.is_authenticated:
+                return error(request, 'AUTH_REQUIRED', 401, '请先登录。')
+            from . import store
+            return store.signup(request)
         if not request.user.is_authenticated:
             return error(request, 'AUTH_REQUIRED', 401, '请先登录。')
+        if path.startswith('store/') and path not in routes and not store_key:
+            from . import store_web
+            result = store_web.dispatch(request, path)
+            if result is not None:
+                return result
+        if path.startswith('store/') and (path in routes or store_key):
+            from . import store_keys
+            if store_key:
+                return getattr(store_keys, store_key.group(2))(request, store_key.group(1))
+            return {('store/keys', 'GET'): store_keys.console, ('store/keys', 'POST'): store_keys.create,
+                    ('store/budget', 'POST'): store_keys.set_budget,
+                    ('store/device', 'GET'): store_keys.device_lookup,
+                    ('store/device/account', 'GET'): store_keys.device_account,
+                    ('store/device/confirm', 'POST'): store_keys.device_confirm,
+                    ('store/device/deny', 'POST'): store_keys.device_deny}[(path, request.method)](request)
         if path in ('account/business-invitations', 'account/business-invitations/accept'):
             from .commerce import subscriptions
             if request.method == 'GET':
@@ -782,6 +813,18 @@ def _api_request(request, path):
             else:
                 result = {'account_id':str(member.account_id), **subscriptions.assign_seat(member.account, request.user, **data)}
             return JsonResponse(result)
+        if path == 'billing/organization/members/shared-limit':
+            if request.GET:
+                raise ValueError('INVALID_REQUEST')
+            from .account import require_sensitive
+            require_sensitive(request, member.account)
+            data = payload(request, ('membership_id', 'quantity', 'expected_version', 'request_key', 'confirm'))
+            quantity = data['quantity']
+            if data['confirm'] is not True or not (quantity is None or (type(quantity) is int and 0 <= quantity <= 10_000_000)):
+                raise ValueError('INVALID_REQUEST')
+            return JsonResponse({'account_id': str(member.account_id), **commerce.set_shared_limit(
+                member.account, request.user, data['membership_id'], None if quantity is None else str(quantity),
+                expected_version=data['expected_version'], request_key=data['request_key'])})
         if path == 'billing/organization/members/remove':
             if request.GET:
                 raise ValueError('INVALID_REQUEST')
@@ -1008,6 +1051,8 @@ def _api_request(request, path):
             return error(request, code, 409)
         if code == 'SUBSCRIPTION_EXPIRED':
             return error(request, code, 422)
+        if code in ('LIMIT_CHANGED', 'INVALID_LIMIT_VERSION'):
+            return error(request, code, 409 if code == 'LIMIT_CHANGED' else 422)
         if code == 'SENSITIVE_CONFIRMATION_REQUIRED':
             return error(request, code, 403, '请先完成身份确认，再重新操作。')
         if code == 'OWNER_ROLE_PROTECTED':

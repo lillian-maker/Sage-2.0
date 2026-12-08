@@ -1,0 +1,60 @@
+# Sage Store 独立应用 Docker Compose 配置
+# 独立打包、独立容器、独立端口（127.0.0.1:8003），挂载域名 store.sagegogo.com
+name: sage-store
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "12"}
+
+services:
+  app:
+    image: sage-store:${SAGE_STORE_IMAGE_TAG:-latest}
+    platform: linux/amd64
+    user: "10001:10001"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    pids_limit: 128
+    cpus: 2
+    mem_limit: 1g
+    logging: *logging
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8003:8000"
+    environment:
+      SAGE_ENV: production
+      SAGE_ALLOWED_HOSTS: store.sagegogo.com,127.0.0.1
+      SAGE_SITE_URL: https://sagegogo.com/
+      SAGE_STORE_PUBLIC_URL: https://store.sagegogo.com
+      SAGE_STORE_FILE_ROOT: /app/store-files
+      SAGE_DB_NAME: ${SAGE_DB_NAME:-sage_preview}
+      SAGE_DB_USER: ${SAGE_DB_USER:-sage_runtime}
+      SAGE_DB_HOST: ${SAGE_DB_HOST:-db}
+      SAGE_DB_PORT: "5432"
+      SAGE_TRUSTED_PROXY_IPS: ${SAGE_TRUSTED_PROXY_IPS:-172.17.0.1}
+      SAGE_AUTH_OIDC_ENABLED: "1"
+      SAGE_OIDC_ISSUER: https://auth.sagegogo.com/oidc
+      SAGE_OIDC_CLIENT_ID: ${SAGE_OIDC_CLIENT_ID:-e3zwutfqpnh90ywhh1ul1}
+      SAGE_OIDC_REDIRECT_URI: https://store.sagegogo.com/api/auth/oidc/callback
+      SAGE_STORE_REVIEW_MCP_URL: ${SAGE_STORE_REVIEW_MCP_URL:-}
+    volumes:
+      - store_files:/app/store-files
+    secrets:
+      - django_key
+      - source: db_runtime_password
+        target: db_password
+      - source: auth_credentials
+        target: auth_credentials.json
+
+volumes:
+  store_files:
+
+secrets:
+  django_key:
+    file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/django_key"
+  db_runtime_password:
+    file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/db_runtime_password"
+  auth_credentials:
+    file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/auth_credentials.json"

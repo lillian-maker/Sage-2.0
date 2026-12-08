@@ -206,6 +206,27 @@ OPERATIONS_EMAIL_RECIPIENT = os.environ.get('SAGE_OPERATIONS_EMAIL_RECIPIENT', '
 OPERATIONS_SMS_TEMPLATE_ID = os.environ.get('SAGE_OPERATIONS_SMS_TEMPLATE_ID', '')
 OPERATIONS_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_OPERATIONS_SMS_TEMPLATE_APPROVED') == '1'
 OPERATIONS_SMS_RECIPIENT = os.environ.get('SAGE_OPERATIONS_SMS_RECIPIENT', '')
+# Sage Store launch notices stay closed until each template is filed and approved.
+SITE_URL = os.environ.get('SAGE_SITE_URL', 'https://sagegogo.com/')
+# What AI tools call (remote MCP, device grant, install guide). Account pages stay on SITE_URL.
+STORE_PUBLIC_URL = os.environ.get('SAGE_STORE_PUBLIC_URL', 'https://store.sagegogo.com')
+STORE_LAUNCH_SMS_TEMPLATE_ID = os.environ.get('SAGE_STORE_LAUNCH_SMS_TEMPLATE_ID', '')
+STORE_LAUNCH_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_STORE_LAUNCH_SMS_TEMPLATE_APPROVED') == '1'
+STORE_LAUNCH_SES_TEMPLATE_ID = os.environ.get('SAGE_STORE_LAUNCH_SES_TEMPLATE_ID', '')
+# Sage Store runs. Uploaded inputs, appeal images and copied report images live here,
+# outside the avatar directory, and are deleted by `store_cleanup` after 30 days.
+STORE_FILE_ROOT = Path(os.environ.get('SAGE_STORE_FILE_ROOT', str(BASE_DIR / 'tmp' / 'store')))
+# Content-review workbench (MCP, Streamable HTTP). The service key is `key_id.secret`
+# and is injected by the operator; with either value empty, runs fail and are refunded.
+STORE_REVIEW_MCP_URL = os.environ.get('SAGE_STORE_REVIEW_MCP_URL', '')
+STORE_REVIEW_KEY = os.environ.get('SAGE_STORE_REVIEW_KEY', '')
+STORE_REVIEW_TIMEOUT = 20
+STORE_REVIEW_CONCURRENT_JOBS = 5
+STORE_REVIEW_DAILY_IMAGES = 200
+STORE_REVIEW_DAILY_SITE_IMAGES = 500
+STORE_APPEAL_SMS_TEMPLATE_ID = os.environ.get('SAGE_STORE_APPEAL_SMS_TEMPLATE_ID', '')
+STORE_APPEAL_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_STORE_APPEAL_SMS_TEMPLATE_APPROVED') == '1'
+STORE_APPEAL_SES_TEMPLATE_ID = os.environ.get('SAGE_STORE_APPEAL_SES_TEMPLATE_ID', '')
 # Versioned, reviewed plain-text documents supplied before sales approval.
 # Each version: {'approved': True, 'zh': {'title': ..., 'paragraphs': [...]}, 'en': ...}.
 BILLING_TERMS_DOCUMENTS = {}
