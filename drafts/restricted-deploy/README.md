@@ -36,6 +36,8 @@ SAGE_DOCKER_SECRETS_DIR=/etc/sage/staging/secrets
 SAGE_STAGING_PROXY_IP=172.28.0.1
 ```
 
+2026-12-08 追加：staging tenant 原本只有 SES 连接器、没有任何 SMS 通道，端到端跑不了手机号。现按用户授权补上 `http-sms`（实例 `f096dd98c0ea9`）并另起独立容器 `sage-sms-webhook-staging`（不接进生产 edge 网络），同时在 staging 首次打开 webhook 的 401 网关。整套含回滚点的脚本：[sms-webhook/staging-sms-connector.sh](sms-webhook/staging-sms-connector.sh)（幂等，已复跑验证）；实测与仍未发出的那条验证码见 [g4-g5-g6-production-gates.md](g4-g5-g6-production-gates.md) 第 9 节。
+
 `SAGE_STAGING_PROXY_IP` 是该主机 `sage-staging_edge` 的网关；换主机或重建网络后必须重新读取。`SAGE_OIDC_CLIENT_SECRET` 只写入 `auth_credentials.json`；staging web client secret 在 G1 的本机 0600 文件中。staging 浏览器验收已通过，`SAGE_AUTH_LEGACY_LOGIN_ENABLED` 已设 0。`/api/auth/oidc/callback` 走 nginx 的通用 `/api/` 代理；不要复制 `/api/auth/google/callback` 的 403 规则。独立栈为 `sage-staging`（`compose.staging.yaml`），应用只发布 `127.0.0.1:8001`，宿主 nginx 终止 TLS。不得把 `staging` 当作生产。
 
 ### 2026-12-08 域名改名 voc → staging（已完成）

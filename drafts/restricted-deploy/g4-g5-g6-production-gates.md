@@ -85,6 +85,7 @@ FAILED (failures=18, skipped=51)
 
 改名后重跑 staging 端到端的前置约束（2026-12-08 只读实测，`sage-logto-staging-logto-db-1`）：staging tenant 的 `connectors` 只有 **1 条 `simple-mail-transfer-protocol`（SES，config 2268 字符）没有任何 SMS 连接器**；`users` 2 行，`primary_email`／`primary_phone` 全为空。所以 staging 侧目前**只能走邮箱验证码**，要按手机号跑就得先给 staging 加 `http-sms` 连接器（一次写入）。web client `qm3ykssujwpv0jvt14abv` 的回调已随改名更新：`webUri=https://staging.sagegogo.com`、`redirectUris=[…/api/auth/oidc/callback]`、`postLogoutRedirectUris=[https://staging.sagegogo.com/]`（读自 `oidc_client_metadata`，secret 字段未取）。生产 tenant 对比：`users=4`、其中 `primary_phone` 非空 3 行、`with_email=0`——生产只跑通了手机号这条路。
 - G3 短信：**配置已就绪**（更正 2026-12-08 的旧说法）。生产侧 `http-sms` 连接器实例 `rp1bjjwstqb1` 带 `authorization`，主机 webhook 容器 env 有 SDKAppID、签名与四个模板号。仍未验证的是「生产真的发出过一条验证码」——修复日志那轮只做了空体探测（`200 skipped`），不触碰腾讯云。
+- G3 短信（staging 侧）：**2026-12-08 已补齐**，见第 9 节。staging tenant 此前只有 SES，现插入 `http-sms` 实例 `f096dd98c0ea9` 并开启 phone 登录方式；另起了独立的 staging webhook 容器，401 网关在此首次实测通过。仍未验证的还是「真的发出过一条验证码」。
 
 ## 4. 待执行验收单（命令，尚无输出即未运行）
 
@@ -237,14 +238,73 @@ requests.jsonl 权限 -rw-------（写入用 O_CREAT 0o600 + 事后 chmod，防�
 
 `WEBHOOK_SHARED_SECRET` 默认不设 → 401 网关处于关闭状态，本次部署零行为变更。要开启只需两端同时配：连接器 `authorization` 已有 39 字符值，把它写进 webhook 容器 env 即可，缺一侧就全站短信登录失效。旧文件与旧日志的备份：`/root/backup/sms-webhook/app.py.pre-redaction-20261208T040757Z`、`requests-leaked-20261208T040757Z.jsonl.gz`（均 0600，仍含历史明文验证码，销毁需要决定）。
 
-## 9. staging 域名改名 voc → staging（2026-12-08，已完成）
+## 9. staging 侧短信通道与 webhook 401 网关（2026-12-08 已落地，端到端差一个号码）
+
+改名后 staging 要重跑端到端，先遇上一条硬事实：staging tenant 原本**只有 SES，没有任何 SMS 连接器**，`users` 2 行的 `primary_email`／`primary_phone` 全空——也就是说 staging 走不了手机号。用户 2026-12-08 授权「给 staging 加 `http-sms` 连接器 + 测试手机号，跑短信端到端」，本轮把连接器侧全部落地，**只差真实发送**。
+
+### 9.1 不复用生产 webhook，另起一个 staging 容器
+
+生产容器的网络事实决定了这点：`sage-sms-webhook` 只挂在 `sage-logto-production_logto_edge`，staging IdP 在 `sage-logto-staging_logto_edge`，直接照抄 `http://sage-sms-webhook:3210/` 会 DNS 解析不到。两个可选做法里选了隔离的那条：把生产容器接进生产 edge 网络虽然最省事，但那等于让 staging 拿到通往生产 IdP 同网的权限，而且一次误配就能用 staging 的连接器打生产短信通道。
+
+```text
+镜像/命令/挂载与生产一致：python:3.12-slim，`python /app/app.py`，restart=unless-stopped，无发布端口
+代码逐字节相同：prod app.py sha256[:24] 8bd4104327b58ef9a35c4391 == staging 副本
+容器 sage-sms-webhook-staging，网络 sage-logto-staging_logto_edge，--network-alias sage-sms-webhook
+```
+
+env 里腾讯云那几项**不经过对话**：直接从运行中的生产容器 `docker inspect` 服务端复制到 `/etc/sage/sms-webhook-staging.env`（0600），只打印键名与长度。
+
+### 9.2 staging 顺手当了 401 网关的试验田
+
+生产侧 `WEBHOOK_SHARED_SECRET` 一直没设（零行为变更），staging 这份从第一天就设了，还设了 `SMS_PHONE_HASH_SALT`。从 staging IdP 容器内实测：
+
+```text
+no-auth    401 {"ok": false, "code": "Unauthorized"}
+with-auth  200 {"ok": true, "skipped": true}     ← 空体探测，没碰腾讯云
+```
+
+日志只落一条且字段白名单生效，手机号位置是假名而非明文：
+
+```text
+{"at": "2026-12-08T07:52:57.215633+00:00", "type": "", "recipient": "hmac:49a7ef12f559449d", "body_keys": [], "result": {"skipped": "missing phone or code"}}
+```
+
+`grep -ciE "1[3-9][0-9]{9}|authorization"` 在该文件上计数 0。这条给生产侧的配对决定提供了可复制的判据：连接器 `authorization` 与 webhook `WEBHOOK_SHARED_SECRET` 两端必须同时一致，缺一侧全站短信登录失效。
+
+### 9.3 连接器与登录方式落地方式（可回滚）
+
+照生产那行的形状插入（`config` 只有 `endpoint` + `authorization`，`metadata` 为 `{}`，`sync_profile`/`enable_token_storage` 均 false）：
+
+```text
+插入前备份：/root/backup/logto-staging/pre-sms-connector-2026-12-08T07:53:49Z.sql（0600，5685 字节，connectors + sign_in_experiences 数据）
+插入后回读：f096dd98c0ea9 http-sms http://sage-sms-webhook:3210/ auth_len=40
+sign_in.methods 从 ["email","username"] 变为 ["email","username","phone"]
+docker restart sage-logto-staging-logto-1 → 6s 后 /api/status 204，日志 error 计数 0
+公网侧确认：GET /api/.well-known/sign-in-exp → signIn methods 含 (phone, verificationCode=true)
+```
+
+两条自己踩的坑记下来省后人时间：`ssh 'bash -c <单引号脚本>'` 里再写 `'default'` 会被外层引号吃掉，psql 报 `trailing junk after numeric literal`——改用 `ssh 'bash -s' <<'REMOTE'`；脚本里每个 `docker exec -i` 都会吞掉后续 stdin，必须 `</dev/null`，否则第一条之后的语句根本没执行（第一次插入“失败”其实根本没跑到）。
+
+### 9.4 端到端仍差的一步
+
+用户消息里给了**两个** `TESTPHONE`（`18210669052` 与 `13680382537`），无法判断哪个是本轮要用的号；真实发送需要号码 + 把收到的验证码回传。已问，未答，因此**本轮一条短信都没发**（上面两次 200/401 都是空体探测，腾讯云未参与）。
+
+另一处必须讲清：现在跑这条端到端，会在 Django 侧**静默建出一个不含条款同意的账号**——staging 的 `oidc_registration=false`、`registration_terms_version=null`，新主体只能走 login，而第 3 节 B 那条门禁还没裁决。所以这次端到端验的是 G4 通路可用性，顺带会把 B 的漏洞现场录成证据，不代表 B 已闭合。
+
+### 9.5 本轮新出现的凭据暴露面（重要）
+
+用户在对话里贴出了 SDKAppID 对应的 App Key、`SMSSECRETID`/`SMSSECRETKEY`、签名与四个模板号。实测生产 webhook 正在使用的那对密钥**长度签名与贴出的值一致**（`TENCENTCLOUD_SECRET_ID len=36`、`TENCENTCLOUD_SECRET_KEY len=32`），即贴出的就是生产在用的那对，不是备用对。叠加第 11 节原有的「`docker inspect sage-sms-webhook` 明文回显」，轮换优先级要提高；轮换后需同步：生产 webhook env、staging webhook env、以及任何仍持有旧值的脚本副本。签名内容、模板号、SDKAppID、区域属非秘密值，不需要轮换。
+
+## 10. staging 域名改名 voc → staging（2026-12-08，已完成）
 
 `staging.sagegogo.com` 证书、nginx vhost、staging Logto 回调、`SAGE_ALLOWED_HOSTS`、healthcheck `Host` 五处一起换；`voc.sagegogo.com` 保留为 301。证据见 `README.md` 的「2026-12-08 域名改名」小节。改名前的 staging 浏览器 OIDC 验收属 `voc`，已失效，需在新域名重跑（会发真实验证码，需授权）。
 
-## 10. 本轮之后仍不得声称的事
+## 11. 本轮之后仍不得声称的事
 
 - 不得声明「账号已统一」或「生产已切换」：A/B 两项未裁决；生产 IdP 未做过一次真实登录。
 - 不得把「DRILL PASSED」读成「备份安全」：备份集内含明文 SES／SMS 凭据。cron 与监控已装（第 6.1、6.2 节），但**副本仍只在这台机器上**——加密包已能产出并证明可解密（第 6.3 节），缺的是目标桶与通道。主机被毁 = IdP、备份、口令文件同时丢失。
+- 不得把「staging 加了短信连接器」读成「staging 能收验证码」：只验到连接器加载、401 网关与 `sign-in-exp` 出现 phone 方法，**没有发过一条真实短信**（号码有歧义，未答）。
+- 不得把对话里贴出的腾讯云 `SMSSECRETID`/`SECRETKEY` 当作可留存的凭据：实测与生产 webhook 在用的那对长度签名相同（36/32），轮换前不得声称短信链路凭据安全（第 9.5 节）。
 - 不得把「已加密」读成「异地可用」：`offhost.pass` 只在 `/root/backup-kek/logto-prod/` 里，未做托管。必须由操作者自己 `cat` 出来存到本机之外（命令在第 6.3 节末尾），否则那条异地副本等于没有。口令丢失 = 远程包不可读，这是设计取舍而非缺陷。
 - 通道密钥必须只写：能读的密钥配上口令就等于完整读权限；给备份用的子账号不要带 `Get`／`ListBucket`。
 - 不得为通过测试而把 `SAGE_AUTH_LEGACY_LOGIN_ENABLED` 设 1。`LEGACY_LOGIN_PATHS` 本次的删项依据是用户 2026-12-08 的明确裁决，并由 `test_switch_closes_sign_in_entries_only` / `test_account_maintenance_stays_reachable_when_switch_is_off` 双向锚定；后续再动这个集合仍需同等依据，不接受「测试红了所以删」。
