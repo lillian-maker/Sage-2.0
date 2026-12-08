@@ -17,7 +17,7 @@ G1 Logto staging 是独立 stack：`compose.logto.yaml`、`staging-logto.env.exa
 
 G3 连接器操作单见 [logto-staging-connectors.md](logto-staging-connectors.md)。当前 completed（邮件路径）：SES SMTP 已配置并通过真实登录验证码发送；SMS 拆分为 Sage 票据 `G3-SMS` 待办；Google 按用户决定不启用。
 
-G6 生产 Logto 核心已部署：`compose.logto.prod.yaml`、`prod-logto.env.example`、`logto-prod-nginx.conf`。生产 issuer `https://auth.sagegogo.com/oidc`；核心 127.0.0.1:3201，管理台 127.0.0.1:3202 仅 SSH 隧道；公网 `/console` 返回 404。2026-12-08 只读实测更正：生产官网 `/api/auth/session` 已是 `oidc_login=true` 且 `legacy_login=true`（双轨窗口，非「未切换」），生产 App 未验证切换，生产 IdP 连接器与备份恢复演练无证据。门禁与验收单见 [g4-g5-g6-production-gates.md](g4-g5-g6-production-gates.md)。
+G6 生产 Logto 核心已部署：`compose.logto.prod.yaml`、`prod-logto.env.example`、`logto-prod-nginx.conf`。生产 issuer `https://auth.sagegogo.com/oidc`；核心 127.0.0.1:3201，管理台 127.0.0.1:3202 仅 SSH 隧道；公网 `/console` 返回 404。2026-12-08 只读实测更正：生产官网 `/api/auth/session` 已是 `oidc_login=true` 且 `legacy_login=true`（双轨窗口，非「未切换」），生产 App 未验证切换。2026-12-08 之后的状态：备份与恢复演练**已通过**（scratch 集群只吃备份集起了可用的 IdP，`DRILL PASSED`），生产 IdP 连接器配置已通过备份回读确认（行数与内容指纹），但真实发信／发短信仍未验证。同时装上定时任务与「监控监控者」（`/etc/cron.d/sage-logto-backup`：03:40 备份 / 05:55 校验 / 06:20 加密出主机）。未闭合的一条：异地副本已加密但**没有目标桶**，副本仍只在这台机上。门禁与验收单见 [g4-g5-g6-production-gates.md](g4-g5-g6-production-gates.md) 第 5、6 节。
 
 ## G4 staging 官网 OIDC 接线（已部署 staging.sagegogo.com，原名 voc.sagegogo.com）
 
@@ -43,7 +43,7 @@ SAGE_STAGING_PROXY_IP=172.28.0.1
 `staging.sagegogo.com` 此前无 A 记录，G4 验收全部在 `voc.sagegogo.com` 上做。改名后落地的状态：
 
 - DNS：`staging.sagegogo.com` 已解析到 81.68.192.59（与 voc 同 IP）。
-- 证书：`certbot certonly --webroot -w /var/www/letsencrypt -d staging.sagegogo.com`，到期 2027-03-08，续期由 certbot 定时任务接管。
+- 证书：`certbot certonly --webroot -w /var/www/letsencrypt -d staging.sagegogo.com`，到期 2027-03-08，续期由 certbot 定时任务接管。顺带修掉一处主机级隐患：此前续期后没有任何动作让 nginx 重读证书（nginx 只在加载配置时读一次），已加 `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`。
 - nginx：新增 `/etc/nginx/conf.d/staging.sagegogo.com.conf`（本目录 `staging.sagegogo.com.conf`，sha256 前缀 `2ec823e9e7e028d5` 与线上一致）；`/etc/nginx/conf.d/voc.sagegogo.com.conf` 改为 301 → staging（本目录 `voc.sagegogo.com.redirect.conf`），voc 证书保留到别名正式下线。
 - IdP：staging tenant 的 `sage-web-staging`（`qm3ykssujwpv0jvt14abv`）`redirectUris`/`postLogoutRedirectUris` 换成 staging，并补 `webUri`；改前 `applications` 全量备份在主机 `/root/backup/staging-logto/`。
 - 应用：`compose.staging.yaml` 的 `SAGE_ALLOWED_HOSTS`、两个回调 URI、healthcheck 的 `Host` 头一起改名，容器已重建。

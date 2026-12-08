@@ -80,7 +80,7 @@ FAILED (failures=18, skipped=51)
 ### C. 生产 IdP 侧证据缺失（P0，运维动作）
 
 - 生产 IdP 连接器：**未做管理台回读**，但已通过备份恢复演练回读 `connectors` 行数与内容指纹；配置项是否可用（真实发信/发短信）仍未验证。
-- 备份与 `SECRET_VAULT_KEK` 恢复演练：**已完成并通过**，见第 6 节。D9 的这条硬门禁不再是「无记录」。注意演练暴露了门禁措辞本身的问题：KEK 目前不参与任何凭据保护。
+- 备份与 `SECRET_VAULT_KEK` 恢复演练：**已完成并通过**，见第 5 节。D9 的这条硬门禁不再是「无记录」。注意演练暴露了门禁措辞本身的问题：KEK 目前不参与任何凭据保护。
 - G5 六项（App 登录／刷新／登出撤销／token 过期／audience 错／issuer 错）：仅在 staging tenant 验过 scope 签发与撤销，生产 native client、`https://api.sagegogo.com` audience 未建。
 - G3 短信：**配置已就绪**（更正 2026-12-08 的旧说法）。生产侧 `http-sms` 连接器实例 `rp1bjjwstqb1` 带 `authorization`，主机 webhook 容器 env 有 SDKAppID、签名与四个模板号。仍未验证的是「生产真的发出过一条验证码」——修复日志那轮只做了空体探测（`200 skipped`），不触碰腾讯云。
 
@@ -112,7 +112,12 @@ G6 备份与恢复演练：**已执行，见第 5 节**。原计划的命令形�
 /root/logto-prod-backup.sh                       # dump + globals + KEK，写入两个不同目录并回读校验
 # 实际落地（主机 /root/logto-prod-restore-drill.sh）
 /root/logto-prod-restore-drill.sh                # scratch 集群 + 仅用备份 env 启动 Logto + 指纹比对
+# 实际落地（2026-12-08 追加，见第 6 节）
+/root/logto-prod-backup-verify.sh                # 监控监控者：新鲜度/可解析/校验和/密钥分离/权限
+/root/logto-prod-offhost.sh                      # 加密出主机的准备步骤，缺桶时 exit 2
 ```
+
+仍需操作者提供才能闭合的只剩一条（第 6.3 节）：一个异地桶 + 只写子账号密钥 + 允许装哪个通道。填好 `/root/logto-prod-offhost.conf` 当晚 06:20 自动开始上传，无需再改 crontab。
 
 ## 5. G6 生产备份与恢复演练实测（2026-12-08，DRILL PASSED）
 
@@ -141,9 +146,78 @@ DRILL PASSED
 
 恢复方式上没有 hack：scratch 集群用 `--network-alias logto-db` 顶替原 DSN 主机名，Logto 只吃备份出来的 env 文件，`DB_URL` 未改写——证明「只靠备份集」即可起一个可用的 IdP。内容一致性用整表指纹（`md5(string_agg(t::text ...))`）而非行数比对。演练全程在 `--internal` 网络上，出不了主机。
 
-仍未覆盖：真实登录一次（需要发验证码，属生产写入，未授权）；异地副本（`OFFHOST` 未配置，脚本会显式打印 `offhost SKIPPED`）；cron 定时（写 `/etc/cron.d/` 需要单独授权，未装）。
+仍未覆盖：真实登录一次（需要发验证码，属生产写入，未授权）；异地副本（见第 6.3 节：加密包已能产出并通过解密回读，**目标桶未定，尚未出主机**）。原第 4 节写的「cron 定时未装」已过期，见第 6.1 节。
 
-## 6. 生产 SMS 验证码明文日志已修复（2026-12-08，已上线）
+## 6. 备份常态化：cron、监控监控者、异地加密副本（2026-12-08 已落地）
+
+### 6.1 定时任务 `/etc/cron.d/sage-logto-backup`（0644）
+
+三条，与既有 `sage-prod`（03:30 应用库）错峰；摘要进 `/var/log/sage-cron.log`（沿用既有 `RUN`/`ALERT` 格式），明细进 `/var/log/sage-logto-backup.log`，失败另写 `/var/log/sage-cron-alerts.log`：
+
+| 时间 | 动作 | 失败处理 |
+| --- | --- | --- |
+| 03:40 | `/root/logto-prod-backup.sh` dump + globals + 密钥副本（分目录） | 非零 → ALERT |
+| 05:55 | `/root/logto-prod-backup-verify.sh` 监控监控者 | 非零 → ALERT（自带每条明细） |
+| 06:20 | `/root/logto-prod-offhost.sh` 加密出主机 | 有 conf 才执行；无 conf 只写 `skipped` 摘要，不告警 |
+
+用 `date -Is` 而不是 `date +...%...`：crontab 里 `%` 是换行符。三个日志文件预先以 0600 建立，否则 cron 首次写入会按默认 umask 创建成 0644。cron 装载能力本轮已用一次性探针验证（15:11 落盘）。
+
+### 6.2 监控监控者 `logto-prod-backup-verify.sh`
+
+生产租户从 11-26 起没人备份而无人察觉，根因就是没人读退出码。这个脚本用五个独立角度判断「备份集是否真的可用」，任何一条失败都追加一条 ALERT：新鲜度（<26h）、`pg_restore --list` 能否解析且 `applications/connectors/users` 三表都有数据、`SHA256SUMS` 校验和是否与字节一致、密钥材料是否仍在独立目录（含 globals/env/db_pass 三类文件名扫描）、以及 `find -perm /077` 是否出现组/全局可读文件。
+
+红测证据（故意破坏备份集）：一次跑出 **13 条正确检测**、`red_test_rc=1`、告警文件 `-rw-------`。本轮另补两条异地门禁，用 `touch -d 2026-11-30` 与移走 bundle 两种方式验证：
+
+```text
+FAIL: shipping is configured but no encrypted bundle exists in /root/backup/logto-prod
+verify FAILED - 1 problem(s) → redA_rc=1
+FAIL: encrypted bundle is 207h old: .../logto-20261208T035248Z.offhost.tar.gz.gpg
+verify FAILED - 1 problem(s) → redB_rc=1
+verify ok dump=logto-20261208T072629Z.dump ... dump_age_h=0 data_tables=79 → green_rc=0
+```
+
+异地检查只在 `/root/logto-prod-offhost.conf` 存在（非空）时生效——目标未定之前告警只会淹没真信号。注意 `-s`（非空）而不是 `-e`：空文件测试曾让红测假绿，已用带内容的占位文件复测。
+
+顺带清掉一处真实问题：`/root/backup` 下历史产物有 6 个 0644（nginx 包、staging 库 dump、改名前的 vhost 备份等），已全部 `chmod 600`，复查 `find -perm /077` 计数 0。
+
+### 6.3 异地加密副本 `logto-prod-offhost.sh`——**已就绪，缺一个桶**
+
+顺序是：dump + globals + env + db_pass 收进临时目录 → `tar` → `gpg --symmetric --cipher-algo AES256`（口令文件在 `/root/backup-kek/logto-prod/offhost.pass`，0600，`openssl rand -base64 32` 生成，全程未回显）→ **在本机解密并回读**（`pg_restore --list` + 必须含 `TABLE DATA public connectors`）→ 记 `SHA256SUMS-OFFHOST` → 才谈上传。实测：
+
+```text
+2026-12-08T15:26:30+08:00 logto-offhost roundtrip ok bundle_bytes=105520 dump_bytes=434774
+2026-12-08T15:26:30+08:00 logto-offhost ENCRYPTED BUT NOT SHIPPED - set COSCMD=1, RCLONE=1 or OFFHOST_URL
+offhost_rc=2
+```
+
+密文头核对：`symkey enc packet: version 4, cipher 9, aead 0, s2k 3, hash 8 / count 65011712 (255)` —— cipher 9 = AES256，s2k 3 = 迭代加盐（约 6500 万次），口令不在 argv 也不在日志。解密后成员列表确认四个部件齐全（dump 434774 / globals 769 / env 475 / db_pass 49 字节）；对密文 `grep "CREATE ROLE logto"` 命中 0。
+
+上传通道做成可插拔而**没有替你装任何软件**，因为主机现状是 `coscmd=none coscli=none rclone=none s3cmd=none aws=none`、`pip3=none`（`python3` 有），而 COS 域名出网正常（匿名访问 `cos.ap-guangzhou.myqcloud.com` 返回 403=可达），`/root` 剩余 463G。三个通道任选其一，配置写在 `/root/logto-prod-offhost.conf`（0600，只放开关与桶名前缀，厂商密钥交给工具自己的 0600 配置）：
+
+| 通道 | conf 里写 | 需要装 | 备注 |
+| --- | --- | --- | --- |
+| `COSCMD=1` | `COS_BUCKET`、`COS_REGION` | `pip3 install coscmd`（要先装 pip） | 官方 SDK CLI，`coscmd config` 存密钥 |
+| `RCLONE=1` | `RCLONE_REMOTE` | rclone 单文件静态二进制 | 走 COS 的 S3 兼容端点，通用性最好 |
+| `OFFHOST_URL` | `OFFHOST_URL`、`OFFHOST_TOKEN_FILE` | 无（用系统 curl） | 适合自建对象存储/WebDAV 网关；token 从文件读进 header，不进 argv |
+
+我**没有**手写 COS v5 签名（`q-sign-algorithm=sha1`）来避免装工具：那是一段在拿到真实桶和只写密钥之前无法验证的代码，不想把未验证的签名器放进生产链路。另外把 `logto-prod-backup.sh` 里原来那条 `OFFHOST` 递归上传分支改成**硬失败**——它会明文上传整个 `$DEST`，而按第 5 节实测 `$DEST` 就是凭据库；同时给它补上 `.offhost.tar.gz.gpg` 的保留期删除。
+
+口令托管必须由操作者本人在自己的终端完成（值不进对话、不进日志、不进我的上下文）：
+
+```bash
+ssh root@81.68.192.59 'cat /root/backup-kek/logto-prod/offhost.pass'   # 44 字符，自己抄到本机之外
+```
+
+生成方式是 `umask 077; openssl rand -base64 32 > …/offhost.pass`（0600，45 字节含换行）。恢复时解密：`gpg --batch --decrypt --passphrase-file …/offhost.pass -o bundle.tar <bundle>.gpg && tar -xf bundle.tar`。
+
+## 7. 证书续期后 nginx 从不重载（主机级隐患，已修）
+
+`certbot 2.8.0` + `certbot-renew.timer` 在本机管着全部证书，但续期后没有任何动作让 nginx 重新读证书——nginx 只在加载配置时读一次。也就是说每次自动续期实际上都没生效，直到有人手工 reload。已加 `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`（0755）：先 `nginx -t`，通过才 `systemctl reload nginx`，不通过则保留旧配置并写 syslog（`logger -t certbot`），避免坏配置把整台机器的站点关掉。已手动执行一次验证 `hook_rc=0` 且 `nginx` 仍 active。
+
+注意 `certbot renew --dry-run` **不会**执行 deploy 钩子，所以这条只能通过真实续期或直接调用钩子来验证——本轮用的是后者。
+
+
+## 8. 生产 SMS 验证码明文日志已修复（2026-12-08，已上线）
 
 旧 `/opt/sage-sms-webhook/app.py` 把 `to`（完整手机号）和 `body`（含 Logto 传来的明文验证码）整条写进 `requests.jsonl`，并把腾讯云回包含 `PhoneNumber` 的结果原样落盘。实测该文件 15 行，**15 行全部带 PII 字段**。
 
@@ -161,15 +235,18 @@ requests.jsonl 权限 -rw-------（写入用 O_CREAT 0o600 + 事后 chmod，防�
 
 `WEBHOOK_SHARED_SECRET` 默认不设 → 401 网关处于关闭状态，本次部署零行为变更。要开启只需两端同时配：连接器 `authorization` 已有 39 字符值，把它写进 webhook 容器 env 即可，缺一侧就全站短信登录失效。旧文件与旧日志的备份：`/root/backup/sms-webhook/app.py.pre-redaction-20261208T040757Z`、`requests-leaked-20261208T040757Z.jsonl.gz`（均 0600，仍含历史明文验证码，销毁需要决定）。
 
-## 7. staging 域名改名 voc → staging（2026-12-08，已完成）
+## 9. staging 域名改名 voc → staging（2026-12-08，已完成）
 
 `staging.sagegogo.com` 证书、nginx vhost、staging Logto 回调、`SAGE_ALLOWED_HOSTS`、healthcheck `Host` 五处一起换；`voc.sagegogo.com` 保留为 301。证据见 `README.md` 的「2026-12-08 域名改名」小节。改名前的 staging 浏览器 OIDC 验收属 `voc`，已失效，需在新域名重跑（会发真实验证码，需授权）。
 
-## 8. 本轮之后仍不得声称的事
+## 10. 本轮之后仍不得声称的事
 
 - 不得声明「账号已统一」或「生产已切换」：A/B 两项未裁决；生产 IdP 未做过一次真实登录。
-- 不得把「DRILL PASSED」读成「备份安全」：备份集内含明文 SES／SMS 凭据，且副本只在这台机器上（`OFFHOST` 未配、cron 未装）。主机被毁 = IdP 与凭据同时丢失。
+- 不得把「DRILL PASSED」读成「备份安全」：备份集内含明文 SES／SMS 凭据。cron 与监控已装（第 6.1、6.2 节），但**副本仍只在这台机器上**——加密包已能产出并证明可解密（第 6.3 节），缺的是目标桶与通道。主机被毁 = IdP、备份、口令文件同时丢失。
+- 不得把「已加密」读成「异地可用」：`offhost.pass` 只在 `/root/backup-kek/logto-prod/` 里，未做托管。必须由操作者自己 `cat` 出来存到本机之外（命令在第 6.3 节末尾），否则那条异地副本等于没有。口令丢失 = 远程包不可读，这是设计取舍而非缺陷。
+- 通道密钥必须只写：能读的密钥配上口令就等于完整读权限；给备份用的子账号不要带 `Get`／`ListBucket`。
 - 不得为通过测试而把 `SAGE_AUTH_LEGACY_LOGIN_ENABLED` 设 1。`LEGACY_LOGIN_PATHS` 本次的删项依据是用户 2026-12-08 的明确裁决，并由 `test_switch_closes_sign_in_entries_only` / `test_account_maintenance_stays_reachable_when_switch_is_off` 双向锚定；后续再动这个集合仍需同等依据，不接受「测试红了所以删」。
 - G7 前保留旧登录入口、`LoginIdentity` 与密码哈希。
-- 任何生产写入（浏览器端到端、真实验证码发送、账号建档、装 cron、开 401 网关）需单独授权。
+- 任何生产写入（浏览器端到端、真实验证码发送、账号建档、开 401 网关、装上传工具）需单独授权。本轮已获授权并装的是：`/etc/cron.d/sage-logto-backup` 三条、certbot deploy 钩子、三个 root 脚本、`/root/backup` 下历史文件权限收紧。**没有**安装任何上传工具。
+- 一处自查记录：中途我在一次被截断的工具输出里读到「已通过 PUT 上传到 www.sagegogo.com」，随后逐项核对——`/var/log/sage-logto-backup.log` 为 0 字节、`grep logto-offhost /var/log/messages` 只有两次 `ENCRYPTED BUT NOT SHIPPED`、`/root/offhost_token.txt` 不存在、nginx access log 今日 PUT 计数 0。结论：从未发生过任何上传，那条文本不是主机输出。记在这里是为了让后续读到的人不必再怀疑。
 - `TENCENTCLOUD_SECRET_ID` 曾泄露在对话中，且 `docker inspect sage-sms-webhook` 会以明文回显该对密钥——轮换前不得声称腾讯云凭据安全。

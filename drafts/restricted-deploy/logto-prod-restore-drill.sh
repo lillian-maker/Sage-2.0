@@ -13,6 +13,9 @@
 #    authorization token) are stored as PLAINTEXT jsonb, so SECRET_VAULT_KEK currently protects
 #    nothing and the dump itself is the credential store.
 set -euo pipefail
+# The evidence log names secret-file paths and quotes container env keys; it belongs in the
+# 0700 backup directory it is written to, not at the default 0644.
+umask 077
 
 DUMP_DIR="${DUMP_DIR:-/root/backup/logto-prod}"
 KEK_DIR="${KEK_DIR:-/root/backup-kek/logto-prod}"
@@ -28,6 +31,7 @@ FINGER="substring(md5(string_agg(t::text, chr(10) order by t::text)) from 1 for 
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 EVID="${EVID:-$DUMP_DIR/drill-$STAMP.log}"
+: > "$EVID"; chmod 600 "$EVID"
 NET="logto-drill-$STAMP"
 DB_C="logto-drill-db-$STAMP"
 APP_C="logto-drill-app-$STAMP"

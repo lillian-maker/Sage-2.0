@@ -77,15 +77,18 @@ for src in $SECRET_SOURCES; do
 done
 
 if [ -n "$OFFHOST" ]; then
-  command -v coscmd >/dev/null 2>&1 || { echo "FAILED: OFFHOST set but coscmd missing" >&2; exit 1; }
-  coscmd upload -r "$DEST" "$OFFHOST/logto-prod"
-  echo "offhost uploaded $DEST -> $OFFHOST/logto-prod"
+  # Refused on purpose: $DEST holds the credential store, so a recursive upload from here
+  # would ship SES and SMS secrets in the clear. Off-host copies go through
+  # logto-prod-offhost.sh, which encrypts and proves the bundle decrypts before it leaves.
+  echo "FAILED: OFFHOST is set here, but this job never uploads plaintext. Use /root/logto-prod-offhost.sh" >&2
+  exit 1
 else
-  echo "offhost SKIPPED - copies are still only on this server (set OFFHOST to fix)"
+  echo "offhost SKIPPED - run /root/logto-prod-offhost.sh for the encrypted copy"
 fi
 
 find "$DEST" -name 'logto-*.dump' -mtime "+$RETENTION_DAYS" -delete
 find "$DEST" -name 'logto-*.contents.txt' -mtime "+$RETENTION_DAYS" -delete
+find "$DEST" -name 'logto-*.offhost.tar.gz.gpg' -mtime "+$RETENTION_DAYS" -delete
 find "$KEK_DEST" -name 'logto-*.globals.sql.gz' -mtime "+$RETENTION_DAYS" -delete
 find "$KEK_DEST" -name '*.[0-9]*T[0-9]*Z' -mtime "+$KEK_RETENTION_DAYS" -delete
 echo "done at $(date -u +%FT%TZ)"
