@@ -38,37 +38,51 @@ FAILED (failures=18, skipped=51)
 | 类别 | 数量 | 判定 |
 | --- | --- | --- |
 | 缺 `PLAYWRIGHT_MODULE`／浏览器模块目录 | 11 | 环境门禁。`main` 基线同样 11 项全失败，非本分支引入 |
-| `invitation_tests` 4 项、`sms_tests` 3 项返回 503 `LEGACY_AUTH_DISABLED` | 7 | **真实回归**。`main`（`11e8d3f`）同环境跑这两个模块：`Ran 44 tests ... OK (skipped=3)` |
+| `invitation_tests` 4 项、`sms_tests` 3 项返回 503 `LEGACY_AUTH_DISABLED` | 7 | **真实回归，已闭合**（见 3A）。本分支修复前：`Ran 44 tests ... FAILED (failures=7, skipped=3)`；`main`（`11e8d3f`）同环境同两模块：`OK (skipped=3)`——说明由本分支引入。收窄开关后复跑恢复 `Ran 66 tests ... OK (skipped=3)`（含新增边界断言） |
 | 显示名兜底新增断言 | +2 项 | 修复前 Red（`'' != 'logto-uname'`、`'' != 'logto-pref'`），修复后 Green；`backend/oidc_rp_tests.py` |
 
-## 3. 阻塞生产切换的三项
+## 3. 阻塞生产切换的项（A 已闭合，B/C 未闭合）
 
-### A. 旧登录开关的范围过宽（P0，需裁决）
+### A. 旧登录开关的范围过宽（P0，已裁决并落地 2026-12-08）
 
-`backend/views.py:37-44` 的 `LEGACY_LOGIN_PATHS` 把 18 条路径一起纳入开关，`backend/views.py:552` 在 `AUTH_LEGACY_LOGIN_ENABLED=0`（`backend/settings.py:121` 默认即 0）时统一返回 503。除真正的登录入口外，还包含：
+原实现把 18 条路径一起纳入 `LEGACY_LOGIN_PATHS`（`backend/views.py`），`AUTH_LEGACY_LOGIN_ENABLED=0` 时统一 503。除登录入口外还连带关掉了找回密码、账号注销、邀请校验、改密挑战——与契约 §11 的 G6 判据（账号删除端到端通过）直接冲突，也正是上面那 7 个失败测试的成因。
 
-- `auth/recovery/start|verify|complete`：找回密码
-- `auth/cancel`：账号注销申请
-- `auth/invitation-check`、`auth/challenges`、`auth/verify`：商务邀请校验与改密挑战
+**裁决（用户 2026-12-08）**：开关只关 `password-login`、`register/*`、`captcha`、`resend`。已落地为五项集合，其余 13 条路径脱离开关。
 
-结果：staging（原 `voc`，现 `staging.sagegogo.com`）当前 `legacy_login=false`，找回密码、注销、邀请校验、改密一并 503——上面 7 个失败测试就是证据。这与契约 §11 的 G6 判据（账号删除端到端通过）直接冲突。
+新增两条锚定边界的测试（`backend/oidc_rp_tests.py::OidcLegacySwitchTests`），不是放宽判据而是把裁决写死：
 
-需要裁决：每条路径归「随旧登录一起关闭」还是「独立开关」。不建议用放宽判据换绿。
+- `test_switch_closes_sign_in_entries_only`：五项逐条必须 503 + `LEGACY_AUTH_DISABLED`。
+- `test_account_maintenance_stays_reachable_when_switch_is_off`：`cancel`、`recovery/start|verify|complete`、`invitation-check`、`challenges`、`verify`、`google/start` 逐条必须**不是** 503。全部用 POST 发，避开「方法不匹配先 405、根本没走到开关」的假绿。
 
-### B. 登录意图可静默建档且不记条款（P0，需裁决）
+全量：`SAGE_ENV=test manage.py test backend --pattern "*_tests.py"` → `Ran 942 tests ... FAILED (failures=11, skipped=79)`，11 项全在 `browser_tests`／`website_browser_tests`，与 `main` 基线同集合（缺浏览器模块），无回归。
+
+**遗留一处需你确认**：按这条裁决，`auth/google/*` 那 8 条不再受开关约束，也就是留着一条不经统一 IdP 的登录路。生产与 staging 都没启用 Google 登录，所以今天无实害；但如果这个开关的语义是「关掉所有非统一 IdP 的登录」，Google 应该并进来，或单开一个 `AUTH_LEGACY_GOOGLE_ENABLED`。当前代码按你的字面裁决执行，未擅自加集合。
+
+### B. 登录意图可静默建档且不记条款（P0，待裁决，附建议）
+
+现状三条串起来就是一条通路：
 
 - `backend/oidc_rp.py:236`：只有 `intent='register'` 要求条款版本，`intent='login'` 不要求。
-- `backend/identity_link.py:107`：`agreement_version` 为空时直接返回，不落 `AccountProfile.agreement_version`。
-- 生产 `registration_terms_version` 实测为 null、注册位全 false → 新主体只能走 login。
+- `backend/identity_link.py:107`（`_record_agreement`）：`version` 为空直接 `return None`，不落 `AccountProfile.agreement_version`。
+- `pages/auth-oidc.js:66`：前端只在 `mode === 'register'` 时才带 `agreement_acceptance`。
+- 生产 `registration_terms_version` 实测 null、注册能力位全 false → 新主体只能走 login。
 
-即：IdP 上任一新 subject 通过「登录」即可建立 Django 账号与个人 `BillingAccount`，且没有条款同意记录，违反契约 §8「条款同意版本与时间由 Django 记录」。需要裁决：login 遇新主体时是要求条款、还是进入「待补条款」状态且不建商务账户。
+结果：IdP 上任一新 subject 走「登录」就能拿到 Django 账号 + 个人 `BillingAccount`，且没有任何条款同意记录，违反契约 §8「条款同意版本与时间由 Django 记录」。
+
+**建议：把条款检查从 `intent` 挪到「建档」这个真实事件上（选项 A）。** `intent` 只是 UI 措辞，法律事件是「第一次为该主体创建账号」。做法：`_provision_user` 在 `agreement_version` 为空时抛 `terms-required`，callback 映射成 422 并用既有的 `_flow_error` 跳回登录页；既有主体（含历史密码账号的关联）不受影响，不要求重新同意。前端配套改一处：**登录与注册都采集勾选并一律上送**，由服务端决定要不要用它——服务端不能告诉前端「这个主体是新的」，那等于泄露账号存在性。
+
+代价要讲清楚：这条上线后，只要 `SAGE_AUTH_REGISTRATION_TERMS_READY` 不是 1、版本没定稿，**新客注册事实上关闭**（老用户登录不受影响）。在条款文本定稿前这多半正是你要的状态，但它得是一次有意识的决定，而不是测试红的。
+
+另外两个选项：B「允许建档但落 `pending_terms` 状态、不建商务账户」——不阻断浏览，代价是多一个状态要覆盖 G6 注销与数据保留，而且「用了服务未同意条款」的窗口仍在；C「login 也一律要求条款」——改动最小，但老用户每次冷启动登录都要点一次，且无法区分首次。都不如 A 干净。
+
+不建议现在做的：条款版本升级（v1→v2）时要求重签。`_record_agreement` 已具备覆盖能力，但触发点属于 G7 之后的事。
 
 ### C. 生产 IdP 侧证据缺失（P0，运维动作）
 
 - 生产 IdP 连接器：**未做管理台回读**，但已通过备份恢复演练回读 `connectors` 行数与内容指纹；配置项是否可用（真实发信/发短信）仍未验证。
 - 备份与 `SECRET_VAULT_KEK` 恢复演练：**已完成并通过**，见第 6 节。D9 的这条硬门禁不再是「无记录」。注意演练暴露了门禁措辞本身的问题：KEK 目前不参与任何凭据保护。
 - G5 六项（App 登录／刷新／登出撤销／token 过期／audience 错／issuer 错）：仅在 staging tenant 验过 scope 签发与撤销，生产 native client、`https://api.sagegogo.com` audience 未建。
-- G3 短信：缺 SecretId/SecretKey/SDKAppID/签名/四类单占位符模板，未配置。
+- G3 短信：**配置已就绪**（更正 2026-12-08 的旧说法）。生产侧 `http-sms` 连接器实例 `rp1bjjwstqb1` 带 `authorization`，主机 webhook 容器 env 有 SDKAppID、签名与四个模板号。仍未验证的是「生产真的发出过一条验证码」——修复日志那轮只做了空体探测（`200 skipped`），不触碰腾讯云。
 
 ## 4. 待执行验收单（命令，尚无输出即未运行）
 
@@ -155,7 +169,7 @@ requests.jsonl 权限 -rw-------（写入用 O_CREAT 0o600 + 事后 chmod，防�
 
 - 不得声明「账号已统一」或「生产已切换」：A/B 两项未裁决；生产 IdP 未做过一次真实登录。
 - 不得把「DRILL PASSED」读成「备份安全」：备份集内含明文 SES／SMS 凭据，且副本只在这台机器上（`OFFHOST` 未配、cron 未装）。主机被毁 = IdP 与凭据同时丢失。
-- 不得为通过测试而把 `SAGE_AUTH_LEGACY_LOGIN_ENABLED` 设 1，或从 `LEGACY_LOGIN_PATHS` 删项求绿。
+- 不得为通过测试而把 `SAGE_AUTH_LEGACY_LOGIN_ENABLED` 设 1。`LEGACY_LOGIN_PATHS` 本次的删项依据是用户 2026-12-08 的明确裁决，并由 `test_switch_closes_sign_in_entries_only` / `test_account_maintenance_stays_reachable_when_switch_is_off` 双向锚定；后续再动这个集合仍需同等依据，不接受「测试红了所以删」。
 - G7 前保留旧登录入口、`LoginIdentity` 与密码哈希。
 - 任何生产写入（浏览器端到端、真实验证码发送、账号建档、装 cron、开 401 网关）需单独授权。
 - `TENCENTCLOUD_SECRET_ID` 曾泄露在对话中，且 `docker inspect sage-sms-webhook` 会以明文回显该对密钥——轮换前不得声称腾讯云凭据安全。

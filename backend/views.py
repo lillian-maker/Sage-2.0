@@ -33,14 +33,15 @@ from .models import (AuditEvent, AuthThrottle, BillingAccount, LoginChallenge,
 logger = logging.getLogger('sage')
 _DEFAULT_EMAIL_TEMPLATE = object()
 
-# Legacy entries stay available for rollback, but OIDC can close them with one switch.
+# The switch closes sign-in that bypasses the unified IdP and the machinery that only
+# exists to feed it. It deliberately does NOT close account maintenance: recovery is the
+# only path for accounts whose sole credential is still a legacy password, and cancel /
+# invitation-check / challenges / verify back contract §11 G6 obligations that must keep
+# working during the dual-rail window. Google stays open here on purpose (2026-12-08
+# ruling) — it is a separate sign-in decision, not a legacy-password entry.
 LEGACY_LOGIN_PATHS = frozenset({
-    'auth/register/start', 'auth/register/verify', 'auth/password-login',
-    'auth/captcha', 'auth/resend', 'auth/cancel', 'auth/recovery/start',
-    'auth/recovery/verify', 'auth/recovery/complete', 'auth/invitation-check',
-    'auth/challenges', 'auth/verify', 'auth/google/start', 'auth/google/callback',
-    'auth/google/resume', 'auth/google/register', 'auth/google/bind-password',
-    'auth/google/bind-code/start', 'auth/google/bind-code/verify', 'auth/google/bind',
+    'auth/password-login', 'auth/register/start', 'auth/register/verify',
+    'auth/captcha', 'auth/resend',
 })
 
 

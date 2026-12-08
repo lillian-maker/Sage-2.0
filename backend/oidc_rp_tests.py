@@ -347,3 +347,24 @@ class OidcLegacySwitchTests(TestCase):
                 'identifier': 'user@example.invalid', 'pass' + 'word': 'x'}),
                 content_type='application/json', HTTP_X_CSRFTOKEN=self.csrf)
         self.assertNotEqual(response.status_code, 503)
+
+    def test_switch_closes_sign_in_entries_only(self):
+        """2026-12-08 ruling: the switch covers password sign-in and its own support paths."""
+        for path in ('password-login', 'register/start', 'register/verify', 'captcha', 'resend'):
+            with self.subTest(path=path):
+                response = self.client.post('/api/auth/' + path, json.dumps({}),
+                    content_type='application/json', HTTP_X_CSRFTOKEN=self.csrf)
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.json()['error']['code'], 'LEGACY_AUTH_DISABLED')
+
+    def test_account_maintenance_stays_reachable_when_switch_is_off(self):
+        """Recovery, cancellation, invitation checks and password-change challenges are not
+        sign-in entries: contract section 11 requires them to keep working in the dual-rail
+        window, so they must never be answered with the gate's 503."""
+        for path in ('cancel', 'recovery/start', 'recovery/verify', 'recovery/complete',
+                     'invitation-check', 'challenges', 'verify', 'google/start'):
+            with self.subTest(path=path):
+                response = self.client.post('/api/auth/' + path, json.dumps({}),
+                    content_type='application/json', HTTP_X_CSRFTOKEN=self.csrf)
+                self.assertNotEqual(response.status_code, 503,
+                    msg='%s was closed by the legacy-login switch' % path)
