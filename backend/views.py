@@ -1071,58 +1071,62 @@ def _api_request(request, path):
     except ValueError as exc:
         if (path in ('auth/captcha','auth/register/verify') or path in ('auth/google/register','auth/google/bind')) and request.user.is_authenticated:
             logout(request)
-        code = str(exc)
-        if code in ('INVITATION_UNAVAILABLE', 'INVITATION_ALREADY_PENDING', 'MEMBER_ALREADY_EXISTS',
-                'NO_AVAILABLE_SEAT', 'SEAT_RESERVED_FOR_INVITATION', 'TASK_SETTLEMENT_REQUIRED',
-                'SEAT_CHANGED', 'MEMBER_ROLE_CHANGED', 'SEAT_NOT_RELEASABLE', 'SEAT_COVERAGE_CHANGED',
-                'MEMBER_ALREADY_SEATED', 'SEAT_LOCKED_UNTIL_NEXT_SERVICE_MONTH', 'NEXT_PAID_PERIOD_REQUIRED',
-                'SEAT_LEAVING_NEXT_TERM'):
-            return error(request, code, 409)
-        if code == 'SUBSCRIPTION_EXPIRED':
-            return error(request, code, 422)
-        if code in ('LIMIT_CHANGED', 'INVALID_LIMIT_VERSION'):
-            return error(request, code, 409 if code == 'LIMIT_CHANGED' else 422)
-        if code == 'SENSITIVE_CONFIRMATION_REQUIRED':
-            return error(request, code, 403, '请先完成身份确认，再重新操作。')
-        if code == 'OWNER_ROLE_PROTECTED':
-            return error(request, code, 403)
-        if code in ('QUOTE_EXPIRED', 'SOURCE_SUBSCRIPTION_CHANGED', 'REFUND_ALREADY_REQUESTED',
-                'SUBSCRIPTION_ALREADY_CHANGED', 'PAYMENT_RECONCILIATION_REQUIRED', 'UPGRADE_NOT_AVAILABLE',
-                'REFUND_PENDING', 'REFUND_REVIEW_REQUIRED'):
-            return error(request, code, 409)
-        if code == 'UNPAID_ORDER_EXISTS':
-            return error(request, code, 409, '你有一笔未完成支付的同类订单，请先完成支付或取消该订单。')
-        if code == 'SALES_CONTACT_REQUIRED':
-            return error(request, code, 409, 'Enterprise 方案需联系销售签约后开通。')
-        if code == 'CURRENT_PRICE_REQUIRED':
-            return error(request, code, 503)
-        if code in ('SERVICE_NOT_ACTIVE', 'CREDITS_SUBSCRIPTION_REQUIRED', 'ANNUAL_REFUND_ONLY', 'NO_REFUNDABLE_SERVICE', 'FUTURE_CREDITS_REQUIRE_REVIEW',
-                'REFUND_NOT_ELIGIBLE', 'INVALID_IDEMPOTENCY_KEY', 'MINIMUM_SEATS_REQUIRED', 'INVALID_SEAT_VERSION',
-                'BUSINESS_PLAN_SWITCH_NOT_SUPPORTED'):
-            return error(request, code, 422)
-        permitted = {'INVALID_REQUEST', 'INVALID_IDENTIFIER', 'INVALID_CODE', 'INVALID_JSON',
-                     'INVALID_BODY_SIZE', 'JSON_REQUIRED', 'CATALOG_INVALID', 'CONFIG_INCOMPLETE',
-                     'NOT_FOUND', 'INVALID_IDEMPOTENCY_KEY', 'IDEMPOTENCY_CONFLICT',
-                     'QUOTE_EXPIRED', 'QUOTE_NOT_FOUND', 'INVALID_AGREEMENT', 'FORBIDDEN',
-                     'INVALID_PAYLOAD', 'TERMS_MISMATCH', 'QUOTE_ALREADY_ORDERED', 'RETENTION_POLICY_PENDING'}
-        permitted.update(('INVALID_SEATS', 'TERMS_UNAVAILABLE', 'MEMBER_ALREADY_REMOVED', 'OWNER_REMOVAL_FORBIDDEN'))
-        permitted.add('INVALID_PASSWORD')
-        permitted.add('INVALID_FLOW')
-        permitted.update(('PAYMENT_EXPIRED', 'PAYMENT_INTENT_CONFLICT', 'ORDER_STATE_CONFLICT'))
-        if code in ('PAYMENT_EXPIRED', 'PAYMENT_INTENT_CONFLICT', 'ORDER_STATE_CONFLICT'):
-            return error(request, code, 409)
-        if code in ('GOOGLE_CONFLICT','GOOGLE_REJECTED'):
-            return error(request,code,409 if code=='GOOGLE_CONFLICT' else 422)
-        if code == 'INVALID_INVITATION_CODE':
-            return error(request, code, 422, '无效邀请码，请检查')
-        if code == 'INVITATION_CODES_UNAVAILABLE':
-            return error(request, code, 503, '邀请码校验服务暂未就绪，请稍后重试。')
-        if code not in permitted:
-            logger.error('unexpected_validation request_id=%s', request.request_id)
-            return error(request, 'REQUEST_FAILED', 500)
-        status = 409 if code in ('IDEMPOTENCY_CONFLICT', 'QUOTE_ALREADY_ORDERED', 'MEMBER_ALREADY_REMOVED', 'OWNER_REMOVAL_FORBIDDEN') else 503 if code in ('CONFIG_INCOMPLETE', 'CATALOG_INVALID', 'TERMS_UNAVAILABLE', 'RETENTION_POLICY_PENDING') else (
-            404 if code == 'NOT_FOUND' else 403 if code == 'FORBIDDEN' else 422)
-        return error(request, code, status)
+        return value_error_response(request, str(exc))
+
+
+def value_error_response(request, code):
+    """The public error for a ValueError code raised by an API handler."""
+    if code in ('INVITATION_UNAVAILABLE', 'INVITATION_ALREADY_PENDING', 'MEMBER_ALREADY_EXISTS',
+            'NO_AVAILABLE_SEAT', 'SEAT_RESERVED_FOR_INVITATION', 'TASK_SETTLEMENT_REQUIRED',
+            'SEAT_CHANGED', 'MEMBER_ROLE_CHANGED', 'SEAT_NOT_RELEASABLE', 'SEAT_COVERAGE_CHANGED',
+            'MEMBER_ALREADY_SEATED', 'SEAT_LOCKED_UNTIL_NEXT_SERVICE_MONTH', 'NEXT_PAID_PERIOD_REQUIRED',
+            'SEAT_LEAVING_NEXT_TERM'):
+        return error(request, code, 409)
+    if code == 'SUBSCRIPTION_EXPIRED':
+        return error(request, code, 422)
+    if code in ('LIMIT_CHANGED', 'INVALID_LIMIT_VERSION'):
+        return error(request, code, 409 if code == 'LIMIT_CHANGED' else 422)
+    if code == 'SENSITIVE_CONFIRMATION_REQUIRED':
+        return error(request, code, 403, '请先完成身份确认，再重新操作。')
+    if code == 'OWNER_ROLE_PROTECTED':
+        return error(request, code, 403)
+    if code in ('QUOTE_EXPIRED', 'SOURCE_SUBSCRIPTION_CHANGED', 'REFUND_ALREADY_REQUESTED',
+            'SUBSCRIPTION_ALREADY_CHANGED', 'PAYMENT_RECONCILIATION_REQUIRED', 'UPGRADE_NOT_AVAILABLE',
+            'REFUND_PENDING', 'REFUND_REVIEW_REQUIRED'):
+        return error(request, code, 409)
+    if code == 'UNPAID_ORDER_EXISTS':
+        return error(request, code, 409, '你有一笔未完成支付的同类订单，请先完成支付或取消该订单。')
+    if code == 'SALES_CONTACT_REQUIRED':
+        return error(request, code, 409, 'Enterprise 方案需联系销售签约后开通。')
+    if code == 'CURRENT_PRICE_REQUIRED':
+        return error(request, code, 503)
+    if code in ('SERVICE_NOT_ACTIVE', 'CREDITS_SUBSCRIPTION_REQUIRED', 'ANNUAL_REFUND_ONLY', 'NO_REFUNDABLE_SERVICE', 'FUTURE_CREDITS_REQUIRE_REVIEW',
+            'REFUND_NOT_ELIGIBLE', 'INVALID_IDEMPOTENCY_KEY', 'MINIMUM_SEATS_REQUIRED', 'INVALID_SEAT_VERSION',
+            'BUSINESS_PLAN_SWITCH_NOT_SUPPORTED'):
+        return error(request, code, 422)
+    permitted = {'INVALID_REQUEST', 'INVALID_IDENTIFIER', 'INVALID_CODE', 'INVALID_JSON',
+                 'INVALID_BODY_SIZE', 'JSON_REQUIRED', 'CATALOG_INVALID', 'CONFIG_INCOMPLETE',
+                 'NOT_FOUND', 'INVALID_IDEMPOTENCY_KEY', 'IDEMPOTENCY_CONFLICT',
+                 'QUOTE_EXPIRED', 'QUOTE_NOT_FOUND', 'INVALID_AGREEMENT', 'FORBIDDEN',
+                 'INVALID_PAYLOAD', 'TERMS_MISMATCH', 'QUOTE_ALREADY_ORDERED', 'RETENTION_POLICY_PENDING'}
+    permitted.update(('INVALID_SEATS', 'TERMS_UNAVAILABLE', 'MEMBER_ALREADY_REMOVED', 'OWNER_REMOVAL_FORBIDDEN'))
+    permitted.add('INVALID_PASSWORD')
+    permitted.add('INVALID_FLOW')
+    permitted.update(('PAYMENT_EXPIRED', 'PAYMENT_INTENT_CONFLICT', 'ORDER_STATE_CONFLICT'))
+    if code in ('PAYMENT_EXPIRED', 'PAYMENT_INTENT_CONFLICT', 'ORDER_STATE_CONFLICT'):
+        return error(request, code, 409)
+    if code in ('GOOGLE_CONFLICT','GOOGLE_REJECTED'):
+        return error(request,code,409 if code=='GOOGLE_CONFLICT' else 422)
+    if code == 'INVALID_INVITATION_CODE':
+        return error(request, code, 422, '无效邀请码，请检查')
+    if code == 'INVITATION_CODES_UNAVAILABLE':
+        return error(request, code, 503, '邀请码校验服务暂未就绪，请稍后重试。')
+    if code not in permitted:
+        logger.error('unexpected_validation request_id=%s', request.request_id)
+        return error(request, 'REQUEST_FAILED', 500)
+    status = 409 if code in ('IDEMPOTENCY_CONFLICT', 'QUOTE_ALREADY_ORDERED', 'MEMBER_ALREADY_REMOVED', 'OWNER_REMOVAL_FORBIDDEN') else 503 if code in ('CONFIG_INCOMPLETE', 'CATALOG_INVALID', 'TERMS_UNAVAILABLE', 'RETENTION_POLICY_PENDING') else (
+        404 if code == 'NOT_FOUND' else 403 if code == 'FORBIDDEN' else 422)
+    return error(request, code, status)
 
 
 @csrf_exempt

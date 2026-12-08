@@ -76,7 +76,7 @@
  const runDelivered=run=>(run.unit_rows||[]).filter(unit=>unit.state==='reviewed'||unit.state==='no_content').length;
  const runActive=run=>run.state==='queued'||run.state==='running';
  function runLink(label,run,appeal=false){const link=keyClass(el('a',label),'acct-link');link.href=page('store-run')+'?run='+encodeURIComponent(run.run_id)+(appeal?'&appeal=1':'');return link;}
- function runSourceText(run){if(run.source!=='agent')return t('网页','Web');const name=run.key?.client_name||run.key?.name||'';return t('外部','External')+(name?' · '+name:'');}
+ function runSourceText(run){if(run.source==='app')return t('App','App');if(run.source!=='agent')return t('网页','Web');const name=run.key?.client_name||run.key?.name||'';return t('外部','External')+(name?' · '+name:'');}
  function runSource(run){const box=el('div',runSourceText(run));if(run.source==='agent'&&run.key?.display){const small=el('small');small.append(keyMono(run.key.display));box.append(small);}return box;}
  function storeChip(label,tone){return keyClass(el('span',label),'store-chip '+tone);}
  function runChip(run){

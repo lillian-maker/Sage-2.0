@@ -55,7 +55,11 @@ def _signup_dict(signup):
     return {'notify': signup.notify, 'created_at': signup.created_at.isoformat()}
 
 
-def workflows(request):
+_SESSION = object()
+
+
+def workflows(request, member=_SESSION):
+    """The web reads the member from the session; the desktop App passes the one it resolved (or None)."""
     if request.GET:
         raise ValueError('INVALID_REQUEST')
     rows = sorted(StoreWorkflow.objects.all(),
@@ -69,7 +73,8 @@ def workflows(request):
     if request.user.is_authenticated:
         signups = {row.workflow_id: row for row in StoreDemandSignup.objects.filter(user=request.user)}
         product_updates = _product_updates(request.user)
-        member = membership(request)
+        if member is _SESSION:
+            member = membership(request)
         account = member.account if member else None
     beta = beta_slugs(account) if account is not None else set()
     items = []
@@ -91,7 +96,7 @@ def workflows(request):
 
 
 @sensitive_variables()
-def signup(request):
+def signup(request, member=_SESSION):
     from .views import membership, payload, throttle
     if request.GET:
         raise ValueError('INVALID_REQUEST')
@@ -109,7 +114,8 @@ def signup(request):
             return error(request, 'WORKFLOW_NOT_PREPARING', 409)
         if not throttle('store-signup:' + str(request.user.pk), 30):
             return error(request, 'RATE_LIMITED', 429, '请求较频繁，请稍后重试。')
-        member = membership(request)
+        if member is _SESSION:
+            member = membership(request)
         item = StoreDemandSignup.objects.create(workflow=workflow, user=request.user,
                                                 account=member.account if member else None,
                                                 notify=data['notify'])

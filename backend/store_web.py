@@ -74,12 +74,12 @@ def upload(request, member):
     return JsonResponse({'file': store_runs.file_dict(row)}, status=201)
 
 
-def quote(request, member):
+def quote(request, member, source='web'):
     from .views import payload
     _query(request, ())
     data = payload(request, ('workflow', 'category', 'file_ids'), optional=('lang',))
     lang = 'en' if data.get('lang') == 'en' else 'zh'
-    item = store_runs.create_quote(member.account, data['workflow'], source='web', user=request.user,
+    item = store_runs.create_quote(member.account, data['workflow'], source=source, user=request.user,
                                    membership=member, category=data['category'], file_ids=data['file_ids'])
     return JsonResponse({'quote': store_runs.quote_dict(item, membership=member, lang=lang)}, status=201)
 
@@ -91,7 +91,7 @@ def quote_detail(request, member, code):
         return error(request, 'FORBIDDEN', 403, '请让账户所有者或计费管理员确认。')
     if item is None or not (_manager(member) or item.created_by_id == request.user.pk):
         return error(request, 'QUOTE_NOT_FOUND', 404, '没有找到这笔报价。')
-    result = store_runs.quote_dict(item, membership=member if item.source == 'web' else None, lang=lang)
+    result = store_runs.quote_dict(item, membership=member if item.source in store_runs.MEMBER_SOURCES else None, lang=lang)
     result['can_decide'] = _manager(member) and item.needs_confirm and not result['processed'] and not result['expired']
     run = StoreRun.objects.filter(quote=item).first()
     result['run_id'] = run.number if run else None
@@ -158,7 +158,7 @@ def run_detail(request, member, number):
     return JsonResponse({'run': store_runs.run_dict(run, detail=True), 'role': member.role})
 
 
-def run_action(request, member, number, action):
+def run_action(request, member, number, action, source='web'):
     from .views import payload
     _query(request, ())
     run = _run(member, number)
@@ -182,10 +182,10 @@ def run_action(request, member, number, action):
         store_runs.add_material(appeal, user=request.user, note=data.get('note', ''), file_ids=data.get('file_ids', []))
     elif action == 'retry':
         data = payload(request, (), optional=('lang',))
-        if run.state != 'failed' or run.source != 'web' or run.started_by_id != request.user.pk:
+        if run.state != 'failed' or run.source not in store_runs.MEMBER_SOURCES or run.started_by_id != request.user.pk:
             return error(request, 'RUN_NOT_RETRYABLE', 409, '只有自己发起的失败运行可以重试。')
         files = [str(unit.file_id) for unit in run.unit_rows.order_by('position') if unit.file_id]
-        item = store_runs.create_quote(member.account, run.workflow_id, source='web', user=request.user,
+        item = store_runs.create_quote(member.account, run.workflow_id, source=source, user=request.user,
                                        membership=member, category=run.category, file_ids=files)
         return JsonResponse({'quote': store_runs.quote_dict(item, membership=member,
                                                             lang='en' if data.get('lang') == 'en' else 'zh')}, status=201)
@@ -193,8 +193,8 @@ def run_action(request, member, number, action):
     return JsonResponse({'run': store_runs.run_dict(run, detail=True)})
 
 
-def funding_view(request, member):
-    """What the web run page can show before a quote: funds, trial and list price."""
+def funding_view(request, member, source='web'):
+    """What the web or App run page can show before a quote: funds, trial and list price."""
     query = _query(request, ('workflow',))
     row = store_runs.workflow_row(query.get('workflow', 'content-review'))
     from .store_catalog import DETAILS, PRICES
@@ -207,7 +207,7 @@ def funding_view(request, member):
         'workflow': row.slug, 'runnable': runnable, 'beta': state == 'beta', 'unit_price': price,
         'price_placeholder': placeholder, 'trial_units': store_runs.TRIAL_UNITS,
         'trial_available': runnable and store_runs.trial_available(member.account, row),
-        'funding': store_runs.funding(member.account, 'web', member),
+        'funding': store_runs.funding(member.account, source, member),
         'account': {'id': str(member.account_id), 'name': member.account.name, 'kind': member.account.kind},
         'role': member.role})
 
@@ -245,8 +245,12 @@ def usage(request, member):
     return JsonResponse({'group': group, 'items': items, 'scope': 'account' if _manager(member) else 'mine'})
 
 
-def dispatch(request, path):
-    """Logged-in Store run routes; returns None when the path is not a run route."""
+def dispatch(request, path, *, member=None, source='web'):
+    """Logged-in Store run routes; returns None when the path is not a run route.
+
+    The web passes nothing and the member comes from the session; the desktop App
+    passes the member it resolved from its bearer token and `source='app'`.
+    """
     match = re.fullmatch(r'store/(files|quotes|runs|usage|funding)(?:/([^/]+))?(?:/([a-z]+))?', path)
     if not match:
         return None
@@ -267,27 +271,28 @@ def dispatch(request, path):
         response = error(request, 'METHOD_NOT_ALLOWED', 405)
         response['Allow'] = allowed if isinstance(allowed, str) else ', '.join(allowed)
         return response
-    member, denied = _member(request, write)
-    if denied:
-        return denied
+    if member is None:
+        member, denied = _member(request, write)
+        if denied:
+            return denied
     try:
         if kind == 'files':
             return upload(request, member)
         if kind == 'quotes':
             if ident is None:
-                return quote(request, member)
+                return quote(request, member, source)
             if action is None:
                 return quote_detail(request, member, ident)
             return quote_decide(request, member, ident, action)
         if kind == 'usage':
             return usage(request, member)
         if kind == 'funding':
-            return funding_view(request, member)
+            return funding_view(request, member, source)
         if ident is None:
             return start(request, member) if write else runs(request, member)
         if action is None:
             return run_detail(request, member, ident)
-        return run_action(request, member, ident, action)
+        return run_action(request, member, ident, action, source)
     except StoreError as exc:
         return _fail(request, exc)
 

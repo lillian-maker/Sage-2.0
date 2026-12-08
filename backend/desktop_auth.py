@@ -202,9 +202,14 @@ def _validate_claims(payload, config, now):
     return subject
 
 
-def authenticate_desktop_request(request):
-    """Return the mapped Django user or raise DesktopAuthError. Never creates mappings."""
+def authenticate_desktop_request(request, scope=None):
+    """Return the mapped Django user or raise DesktopAuthError. Never creates mappings.
+
+    `scope` replaces the commerce read scope for resources that need their own.
+    """
     config = _config()
+    if scope is not None:
+        config['scope'] = scope
     token = _token_from_request(request)
     parts = token.split('.')
     if len(parts) != 3:

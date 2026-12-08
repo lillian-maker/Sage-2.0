@@ -281,7 +281,7 @@
   const cancelled=run.state==='cancelled',refund=run.max_credits?t(`预留的 ${fmt(run.max_credits)} credits 已全额退回。`,`The ${fmt(run.max_credits)} credits held for it were fully returned.`):t('这次没有扣 credits。','No credits were charged.');
   const foot=[];
   if(cancelled)foot.push(grow(t('没有审完的图都不计费','Images not reviewed are free')),link(t('再审核一批','Review another batch'),page('store-run'),'button primary'));
-  else if(run.source==='web'){foot.push(grow(t('重试会用同样的图片和设置重新报价，确认后重新开始','Retrying quotes the same images and settings again; it starts after you confirm')),link(t('返回详情','Back to details'),page('store-content-review')),button(t('重试','Retry'),'primary',retry));}
+  else if(run.source!=='agent'){foot.push(grow(t('重试会用同样的图片和设置重新报价，确认后重新开始','Retrying quotes the same images and settings again; it starts after you confirm')),link(t('返回详情','Back to details'),page('store-content-review')),button(t('重试','Retry'),'primary',retry));}
   else foot.push(grow(t('这次运行由 AI 工具发起，请回到 AI 工具重新发起','An AI tool started this run; start it again from the AI tool')),link(t('返回详情','Back to details'),page('store-content-review')));
   const note=el('div');
   show(panel({title:cancelled?t('已取消 · 没有审完的图','Cancelled · No images reviewed'):t('运行失败 · 没有出结果','Run failed · No result'),lead:(cancelled?t('已按你的要求停止审核。','The review was stopped as you asked. '):failureText()+' ')+refund,tools:[el('span','store-chip '+(cancelled?'is-unknown':'is-bad'),cancelled?t('已取消','Cancelled'):t('运行失败','Run failed'))],body:[runList(run.unit_rows,unit=>unit.state==='rejected'?unitLabel(unit):cancelled?t('已取消 · 不计费','Cancelled · not charged'):t('未完成 · 不计费','Not finished · not charged')),note],foot}),focus);

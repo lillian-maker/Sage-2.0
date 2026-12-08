@@ -22,6 +22,8 @@ from .models import (BillingAccount, LoginIdentity, StoreAccountBudget, StoreApp
 
 logger = logging.getLogger('sage')
 RUNNABLE = ('content-review',)
+# Runs a signed-in member starts by hand, as opposed to an AI tool through a Store key.
+MEMBER_SOURCES = ('web', 'app')
 QUOTE_TTL = timedelta(minutes=30)
 RETENTION = timedelta(days=30)
 LINK_TTL = timedelta(days=7)
@@ -482,7 +484,7 @@ def start_run(account, code, *, user=None, key=None, membership=None, idempotenc
         if quote is not None:
             quote = StoreQuote.objects.select_for_update().select_related('workflow', 'key').get(pk=quote.pk)
         if quote is None or (key is not None and quote.key_id != key.pk) or (
-                key is None and (quote.source != 'web' or quote.created_by_id != user.pk)):
+                key is None and (quote.source not in MEMBER_SOURCES or quote.created_by_id != user.pk)):
             raise StoreError('QUOTE_EXPIRED', 409, '报价不存在或已过期，请重新报价。')
         if key is not None and idempotency_key:
             same = StoreRun.objects.filter(key=key, idempotency_key=idempotency_key).first()
