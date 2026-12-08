@@ -36,6 +36,9 @@ x-app: &app
     SAGE_AUTH_REGISTRATION_ENABLED: "0"
     SAGE_AUTH_CAPTCHA_ENABLED: "0"
     SAGE_AUTH_OIDC_ENABLED: "1"
+    SAGE_AUTH_REGISTRATION_TERMS_READY: "1"
+    SAGE_AUTH_REGISTRATION_TERMS_VERSION: "2026-11-01"
+    SAGE_AUTH_REGISTRATION_TERMS_URL: "https://staging.sagegogo.com/pages/terms.html"
     SAGE_OIDC_ISSUER: https://auth.staging.sagegogo.com/oidc
     SAGE_OIDC_CLIENT_ID: qm3ykssujwpv0jvt14abv
     SAGE_OIDC_REDIRECT_URI: https://staging.sagegogo.com/api/auth/oidc/callback

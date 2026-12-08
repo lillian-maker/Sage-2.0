@@ -151,6 +151,12 @@ class OidcStartTests(OidcFixture):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()['error']['code'], 'TERMS_UNAVAILABLE')
 
+    def test_register_defaults_to_ready_agreement(self):
+        response = self.start(intent='register')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.client.session['oidc_flow']['agreement_version'],
+                         AUTH_FIXTURE['AUTH_REGISTRATION_TERMS_VERSION'])
+
     def test_start_rejects_unconfigured(self):
         with override_settings(OIDC_CLIENT_SECRET=''):
             response = self.start()

@@ -237,7 +237,11 @@ def start(request):
     intent = data.get('intent', 'login')
     if intent not in ('login', 'register'):
         return error(request, 'INVALID_REQUEST', 400)
-    agreement_version = _agreement_version(data.get('agreement_acceptance'))
+    raw_acceptance = data.get('agreement_acceptance')
+    if raw_acceptance is None and settings.AUTH_REGISTRATION_TERMS_READY:
+        agreement_version = settings.AUTH_REGISTRATION_TERMS_VERSION
+    else:
+        agreement_version = _agreement_version(raw_acceptance)
     if intent == 'register' and agreement_version is None:
         return error(request, 'TERMS_UNAVAILABLE', 422, '注册条款尚未就绪。')
     if not ready():
@@ -425,7 +429,7 @@ def callback(request):
                 verified_email=verified_email,
                 verified_phone=verified_phone,
                 display_name=_display_name(claims),
-                agreement_version=flow.get('agreement_version'),
+                agreement_version=flow.get('agreement_version') or (settings.AUTH_REGISTRATION_TERMS_VERSION if settings.AUTH_REGISTRATION_TERMS_READY else None),
             )
             login(request, account.user, backend='django.contrib.auth.backends.ModelBackend')
             register_session(request)

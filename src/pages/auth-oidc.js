@@ -62,10 +62,11 @@
         language: en ? 'en' : 'zh',
         intent: mode,
       };
-      if (mode === 'register') {
-        const version = session.capabilities.registration_terms_version;
-        if (typeof version !== 'string' || !version) throw Error('TERMS_UNAVAILABLE');
+      const version = session?.capabilities?.registration_terms_version;
+      if (typeof version === 'string' && version) {
         body.agreement_acceptance = version;
+      } else if (mode === 'register') {
+        throw Error('TERMS_UNAVAILABLE');
       }
       const response = await fetch('/api/auth/oidc/start', {
         method: 'POST',
