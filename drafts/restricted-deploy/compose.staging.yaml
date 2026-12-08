@@ -1,5 +1,5 @@
 # G4 staging website. Separate project, database, volume and network from sage-preview.
-# Host nginx terminates TLS for voc.sagegogo.com and serves /srv/sage-staging/dist.
+# Host nginx terminates TLS for staging.sagegogo.com and serves /srv/sage-staging/dist.
 # The app is only published on 127.0.0.1:8001; no public port.
 name: sage-staging
 
@@ -22,7 +22,7 @@ x-app: &app
   logging: *logging
   environment: &app-environment
     SAGE_ENV: production
-    SAGE_ALLOWED_HOSTS: voc.sagegogo.com
+    SAGE_ALLOWED_HOSTS: staging.sagegogo.com
     SAGE_DB_NAME: sage_staging
     SAGE_DB_USER: sage_runtime
     SAGE_DB_HOST: db
@@ -38,8 +38,8 @@ x-app: &app
     SAGE_AUTH_OIDC_ENABLED: "1"
     SAGE_OIDC_ISSUER: https://auth.staging.sagegogo.com/oidc
     SAGE_OIDC_CLIENT_ID: qm3ykssujwpv0jvt14abv
-    SAGE_OIDC_REDIRECT_URI: https://voc.sagegogo.com/api/auth/oidc/callback
-    SAGE_OIDC_POST_LOGOUT_REDIRECT_URI: https://voc.sagegogo.com/
+    SAGE_OIDC_REDIRECT_URI: https://staging.sagegogo.com/api/auth/oidc/callback
+    SAGE_OIDC_POST_LOGOUT_REDIRECT_URI: https://staging.sagegogo.com/
     SAGE_OIDC_SCOPE: openid profile email phone
     SAGE_AUTH_LEGACY_LOGIN_ENABLED: "0"
     SAGE_ACCOUNT_DELETION_ENABLED: "0"
@@ -98,7 +98,7 @@ services:
     depends_on:
       db: {condition: service_healthy}
     healthcheck:
-      test: [CMD, python, -c, "import http.client; c=http.client.HTTPConnection('127.0.0.1',8000,timeout=4); c.request('GET','/health/ready',headers={'Host':'voc.sagegogo.com','X-Forwarded-Proto':'https'}); raise SystemExit(0 if c.getresponse().status==200 else 1)"]
+      test: [CMD, python, -c, "import http.client; c=http.client.HTTPConnection('127.0.0.1',8000,timeout=4); c.request('GET','/health/ready',headers={'Host':'staging.sagegogo.com','X-Forwarded-Proto':'https'}); raise SystemExit(0 if c.getresponse().status==200 else 1)"]
       interval: 10s
       timeout: 5s
       retries: 10

@@ -19,7 +19,7 @@ G3 连接器操作单见 [logto-staging-connectors.md](logto-staging-connectors.
 
 G6 生产 Logto 核心已部署：`compose.logto.prod.yaml`、`prod-logto.env.example`、`logto-prod-nginx.conf`。生产 issuer `https://auth.sagegogo.com/oidc`；核心 127.0.0.1:3201，管理台 127.0.0.1:3202 仅 SSH 隧道；公网 `/console` 返回 404。2026-12-08 只读实测更正：生产官网 `/api/auth/session` 已是 `oidc_login=true` 且 `legacy_login=true`（双轨窗口，非「未切换」），生产 App 未验证切换，生产 IdP 连接器与备份恢复演练无证据。门禁与验收单见 [g4-g5-g6-production-gates.md](g4-g5-g6-production-gates.md)。
 
-## G4 staging 官网 OIDC 接线（已部署 voc.sagegogo.com）
+## G4 staging 官网 OIDC 接线（已部署 staging.sagegogo.com，原名 voc.sagegogo.com）
 
 `compose.auth.yaml` 已接 `SAGE_OIDC_*` 与 `SAGE_AUTH_OIDC_ENABLED`；`docker-entrypoint.py` 白名单新增 `SAGE_OIDC_CLIENT_SECRET`，仅从 `auth_credentials.json`（10001:10001、0400）加载。非秘密值由操作者环境提供：
 
@@ -27,8 +27,8 @@ G6 生产 Logto 核心已部署：`compose.logto.prod.yaml`、`prod-logto.env.ex
 SAGE_AUTH_OIDC_ENABLED=1
 SAGE_OIDC_ISSUER=https://auth.staging.sagegogo.com/oidc
 SAGE_OIDC_CLIENT_ID=qm3ykssujwpv0jvt14abv
-SAGE_OIDC_REDIRECT_URI=https://voc.sagegogo.com/api/auth/oidc/callback
-SAGE_OIDC_POST_LOGOUT_REDIRECT_URI=https://voc.sagegogo.com/
+SAGE_OIDC_REDIRECT_URI=https://staging.sagegogo.com/api/auth/oidc/callback
+SAGE_OIDC_POST_LOGOUT_REDIRECT_URI=https://staging.sagegogo.com/
 SAGE_OIDC_SCOPE=openid profile email phone
 SAGE_AUTH_LEGACY_LOGIN_ENABLED=0
 SAGE_STAGING_IMAGE_TAG=staging-voc-20261126
@@ -36,7 +36,21 @@ SAGE_DOCKER_SECRETS_DIR=/etc/sage/staging/secrets
 SAGE_STAGING_PROXY_IP=172.28.0.1
 ```
 
-`SAGE_STAGING_PROXY_IP` 是该主机 `sage-staging_edge` 的网关；换主机或重建网络后必须重新读取。`SAGE_OIDC_CLIENT_SECRET` 只写入 `auth_credentials.json`；staging web client secret 在 G1 的本机 0600 文件中。staging 浏览器验收已通过，`SAGE_AUTH_LEGACY_LOGIN_ENABLED` 已设 0。`/api/auth/oidc/callback` 走 nginx 的通用 `/api/` 代理；不要复制 `/api/auth/google/callback` 的 403 规则。已用 `voc.sagegogo.com` 完成 staging 浏览器 OIDC 登录/登出；`staging.sagegogo.com` 无 A 记录。独立栈为 `sage-staging`（`compose.staging.yaml`），镜像 `sage-app:staging-voc-20261126`，应用只发布 `127.0.0.1:8001`，宿主 nginx 终止 TLS。不得把 `voc` 当作生产。
+`SAGE_STAGING_PROXY_IP` 是该主机 `sage-staging_edge` 的网关；换主机或重建网络后必须重新读取。`SAGE_OIDC_CLIENT_SECRET` 只写入 `auth_credentials.json`；staging web client secret 在 G1 的本机 0600 文件中。staging 浏览器验收已通过，`SAGE_AUTH_LEGACY_LOGIN_ENABLED` 已设 0。`/api/auth/oidc/callback` 走 nginx 的通用 `/api/` 代理；不要复制 `/api/auth/google/callback` 的 403 规则。独立栈为 `sage-staging`（`compose.staging.yaml`），应用只发布 `127.0.0.1:8001`，宿主 nginx 终止 TLS。不得把 `staging` 当作生产。
+
+### 2026-12-08 域名改名 voc → staging（已完成）
+
+`staging.sagegogo.com` 此前无 A 记录，G4 验收全部在 `voc.sagegogo.com` 上做。改名后落地的状态：
+
+- DNS：`staging.sagegogo.com` 已解析到 81.68.192.59（与 voc 同 IP）。
+- 证书：`certbot certonly --webroot -w /var/www/letsencrypt -d staging.sagegogo.com`，到期 2027-03-08，续期由 certbot 定时任务接管。
+- nginx：新增 `/etc/nginx/conf.d/staging.sagegogo.com.conf`（本目录 `staging.sagegogo.com.conf`，sha256 前缀 `2ec823e9e7e028d5` 与线上一致）；`/etc/nginx/conf.d/voc.sagegogo.com.conf` 改为 301 → staging（本目录 `voc.sagegogo.com.redirect.conf`），voc 证书保留到别名正式下线。
+- IdP：staging tenant 的 `sage-web-staging`（`qm3ykssujwpv0jvt14abv`）`redirectUris`/`postLogoutRedirectUris` 换成 staging，并补 `webUri`；改前 `applications` 全量备份在主机 `/root/backup/staging-logto/`。
+- 应用：`compose.staging.yaml` 的 `SAGE_ALLOWED_HOSTS`、两个回调 URI、healthcheck 的 `Host` 头一起改名，容器已重建。
+
+验证证据（HTTP 级，非推断）：`https://staging.sagegogo.com/` 200、`/health/ready` 200；authorize 端点对新 `redirect_uri` 返回 303 → `/sign-in?app_id=...`，对旧 `voc` 回调返回 `400 invalid_redirect_uri`；`https://voc.sagegogo.com/` 301 → staging。
+
+待重跑：改名前的浏览器 OIDC 登录/登出证据属于 `voc`，已在 staging 域名下失效，需要在新域名重做一遍端到端（会发真实验证码，需单独授权）。镜像 tag 仍是 `sage-app:staging-voc-20261126`，只改域名不重建镜像。
 
 配置自检（容器内，不打印 secret）：
 
