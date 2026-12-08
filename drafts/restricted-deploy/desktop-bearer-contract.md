@@ -154,6 +154,28 @@ UI 不要放入口。
 注意顺序：`method → 鉴权 → 账户存在 → query 校验`。所以 offset 写错在
 未鉴权时只会得到 401，调试时不要误判成“query 校验坏了”。
 
+### 已实测的拒绝（2026-12-08，staging）
+
+| code | 验证方法 |
+| --- | --- |
+| `desktop-bearer-required` | 不带 `Authorization` 直接请求 |
+| `desktop-token-malformed` | `Bearer abc.def.ghi` |
+| `desktop-token-signature-invalid` | 改动真实 token 签名片段 |
+| `desktop-token-expired` | 用真实签发、已过期 2 小时的 Logto token（签名仍有效） |
+| `desktop-token-audience-mismatch` | 临时建一个探针 API resource，签发 `aud` 指向它的真实 token 再请求 |
+| `desktop-token-issuer-mismatch` | 临时起一个 `SAGE_DESKTOP_OIDC_ISSUER` 指向生产 issuer 的实例，送签名有效的 token |
+| `desktop-method-not-allowed` | `POST /api/desktop/orders` |
+| `desktop-request-invalid` | `?offset=abc` |
+| `desktop-order-not-found` | 合法格式但不存在的 UUID |
+
+探针 resource 与临时实例用完即删，不留残留行（验证前后 `scope_carriers` 保持 2）。
+`iss → aud → client_id → sub → exp → nbf → scope` 是这个顺序，所以过期 token 也能用来验
+前面的检查项，反之不成立。
+
+未实测：`desktop-jwks-unavailable`（需要切断 egress）、`desktop-account-ambiguous`
+（需要制造重复映射，会破坏唯一索引，暂不做）。
+
+
 ## 7. 邮箱：没有客户端可调用的中继
 
 设计上不存在。发信只在服务端经腾讯云 SES（`SesClient`），按用途分模板 ID，
@@ -177,6 +199,9 @@ Django 只在**网站 OIDC 回调**里写 `ExternalIdentity(issuer, subject, use
    client id 用生产 native application id。
 3. 生产 Logto 建 API resource（indicator `https://api.sagegogo.com`）
    + scope `desktop.commerce.read` + reader role，并把 role 绑到目标用户。
+   这一步用同目录的 `logto-desktop-rbac.sh`（已在 staging 验证幂等：二次执行全部
+   `INSERT 0 0`；`--check` 只读不落库）。不要手改库——staging 这次的绑定就是手改的，
+   属于环境漂移，脚本是它的替代品。
 4. 决定生产 website↔desktop 映射打通方式（见第 8 节）。
 
 ## 10. 复现证据
