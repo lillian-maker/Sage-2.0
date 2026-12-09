@@ -842,11 +842,11 @@ Shopify 店铺诊断	Shopify store diagnosis
 官网中的方案和流程图是产品设计说明，不代表相应能力已接入或上线。	Website plans and diagrams describe the product design. They do not imply that the corresponding capabilities are connected or live.
 返回产品	Back to product
 下载 Sage 桌面客户端	Download Sage for desktop
-Sage 0.2.3 · macOS 13 及以上 · Apple Silicon（arm64）。安装包已通过 Apple 公证。	Sage 0.2.3 · macOS 13 or later · Apple Silicon (arm64). The installer is notarized by Apple.
+Sage 0.2.6 · macOS 13 及以上 · Apple Silicon（arm64）。安装包已通过 Apple 公证。	Sage 0.2.6 · macOS 13 or later · Apple Silicon (arm64). The installer is notarized by Apple.
 macOS 客户端	macOS app
-v0.2.3 · 已公证	v0.2.3 · Notarized
-文件 Sage-0.2.3-arm64.dmg · 611 MB · 下载后可对照 SHA-256 校验值。	Sage-0.2.3-arm64.dmg · 611 MB · Compare against the SHA-256 checksum after download.
-下载 Sage-0.2.3-arm64.dmg	Download Sage-0.2.3-arm64.dmg
+v0.2.6 · 已公证	v0.2.6 · Notarized
+文件 Sage-0.2.6-arm64.dmg · 625 MB · 下载后可对照 SHA-256 校验值。	Sage-0.2.6-arm64.dmg · 625 MB · Compare against the SHA-256 checksum after download.
+下载 Sage-0.2.6-arm64.dmg	Download Sage-0.2.6-arm64.dmg
 尚未发布	Not released
 待确认	To be confirmed
 一个经营问题	One business question
@@ -860,9 +860,9 @@ macOS 13 及以上，Apple Silicon（arm64）。Intel 机型暂不支持。	macO
 首次打开	First launch
 若系统拦截，请在「系统设置 → 隐私与安全性」中选择仍要打开。	If macOS blocks the app, choose Open Anyway in System Settings → Privacy & Security.
 文件校验	File verification
-SHA-256：b911b3733bb0d29f8221f538071394893a7a7d3d1fd0b1a71f59c554b9279ba6	SHA-256 b911b3733bb0d29f8221f538071394893a7a7d3d1fd0b1a71f59c554b9279ba6
+SHA-256：8fe2ff47d95c136af67c00f97ed340122eee3a615f6728d17ec9fbea154c80ea	SHA-256 8fe2ff47d95c136af67c00f97ed340122eee3a615f6728d17ec9fbea154c80ea
 版本说明	Release notes
-0.2.3 修复打包登录配置与登录后界面停留问题。	0.2.3 fixes the packaged sign-in configuration and the stuck post-login screen.
+0.2.6 增加数据目录钥匙串启动封印校验与旧版本平滑迁移确认流程。	0.2.6 adds data directory keychain startup seal verification and legacy migration confirmation.
 把 Sage 带进<br>你的经营流程。	Bring Sage into<br>your business operations.
 启用既有产品，或围绕企业的真实问题，共同定义落地路径。	Start with the existing product, or shape a deployment around your business needs.
 企业服务路径	Enterprise service paths

@@ -47,7 +47,7 @@ def page_metadata(html, name, english=False):
         'enterprise': ('了解 Sage 标准产品与专项实施的合作方式、阶段成果及验收安排。', 'Explore Sage product procurement, enterprise implementation, deliverables and acceptance stages.'),
         'docs': ('阅读 Sage 产品规则、场景说明、账户及订阅帮助文档。', 'Read Sage product rules, workflow guides, account documentation and subscription help.'),
         'pricing': ('查看 Sage 个人与企业订阅方案、Sage Credits 与计费规则。', 'Review Sage personal and business plans, Sage Credits and billing rules.'),
-        'download': ('下载 Sage 桌面客户端（macOS，Apple Silicon），版本 0.2.3，已通过 Apple 公证。', 'Download the Sage desktop client for macOS (Apple Silicon), version 0.2.3, notarized by Apple.'),
+        'download': ('下载 Sage 桌面客户端（macOS，Apple Silicon），版本 0.2.6，已通过 Apple 公证。', 'Download the Sage desktop client for macOS (Apple Silicon), version 0.2.6, notarized by Apple.'),
         'trial': ('免费体验 Sage 的 VOC 机会洞察与 Shopify 店铺诊断。', 'Try Sage VOC opportunity insights and Shopify store diagnostics for free.'),
         'auth': ('使用 Sage 账号登录，或按页面提示注册新账号。', 'Sign in with your Sage account, or register a new one as prompted on the page.'),
         'notifications': ('查看 Sage 付款、订阅、退款、安全与成员变动通知。仅展示你有权查看的记录。', 'View Sage payment, subscription, refund, security and membership updates. Only authorized records are shown.'),
