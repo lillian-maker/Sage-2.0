@@ -26,20 +26,33 @@
 
 ## STEP-2: 生产 Logto RBAC 初始化
 
-- [ ] 2.1 `logto-desktop-rbac.sh --check` 只读校验 `sage-logto-production-logto-db-1`
-- [ ] 2.2 写模式执行（resource `https://api.sagegogo.com`，scope `desktop.commerce.read`）
-- [ ] 2.3 重跑验证幂等（A7）
+- [x] 2.1 `logto-desktop-rbac.sh --check` 只读校验 `sage-logto-production-logto-db-1`
+- [x] 2.2 写模式执行（resource `https://api.sagegogo.com`，scope `desktop.commerce.read`）
+- [x] 2.3 重跑验证幂等（A7）
 
 ## STEP-3: 生产网站升级
 
-- [ ] 3.1 构建新生产镜像（含导航下拉、条款自动签署、Store 路由）
-- [ ] 3.2 生产 compose 环境变量更新：
+- [x] 3.1 构建新生产镜像（含导航下拉、条款自动签署、Store 路由）
+- [x] 3.2 生产 compose 环境变量更新：
   - `SAGE_AUTH_REGISTRATION_TERMS_READY=1`
   - `SAGE_AUTH_REGISTRATION_TERMS_VERSION=2026-11-01`
   - `SAGE_AUTH_REGISTRATION_TERMS_URL=https://sagegogo.com/pages/terms.html`
   - `SAGE_AUTH_LEGACY_LOGIN_ENABLED=0`
   - `SAGE_DESKTOP_OIDC_*`（生产值）
-- [ ] 3.3 验收 A3（导航下拉）、A4（零弹窗签署 + 留痕）、A6（桌面接口）
+- [x] 3.3 验收 A3（导航下拉）、A4（零弹窗签署 + 留痕）、A6（桌面接口）——A4 真实登录待授权后补测
+
+执行备注（2026-12-09）：
+- 发布锚点 `536425a`（+`527dd17` nginx 修复），镜像 `sage-app/prod-20261209`（app=b98b23bc、web=2125a314）；
+  服务器 `releases/536425a3…` → `current`，migrate `No migrations to apply`（0017–0019 已在 STEP-1 应用）
+- 薄层镜像 `FROM sage-app/g6-candidate-20261126-v2` + COPY（requirements 无变更）；`/opt/sage-patch/*`
+  补丁挂载全部移除（新镜像内 `oidc_rp.py` 为补丁超集：阶段标签 + 条款自动签署）；`/opt/sage-downloads` 保留在 web 层
+- 旧内联 `SAGE_OIDC_CLIENT_SECRET` 已从生效 compose 移除（改走 `auth_credentials.json`，entrypoint 注入覆盖 env）；
+  旧 release 目录（6130b0）文件因 sha256-manifest 不改动，建议在 Logto 控制台轮换 web client secret 做卫生处置
+- 验收实测：A3 浏览器展开「产品」下拉含 Sage Store → store.sagegogo.com；A6 无令牌 401
+  `desktop-bearer-required`、坏令牌 401 `desktop-token-malformed`（证明 nginx Authorization 透传生效）；
+  下载页 200 且 DMG HEAD 200
+- 途中修复：nginx `location ^~ /api/desktop/` 单独设置 `proxy_set_header` 会丢弃 server 级头集（Host 缺失 →
+  Django DisallowedHost 400）；已在块内重复完整头集（`527dd17`）
 
 ## STEP-4: 密钥轮换与合并
 
@@ -62,3 +75,6 @@
 - `auth/google/*` 是否重新纳入门禁集合
 - `end_session` 未带 `id_token_hint` 也接受（低危）
 - Logto 刷新令牌复用检测缺失（安全观察）
+- profile/trial/notifications/enterprise/billing 页面仍带 `data-app-soon`（点击弹「Sage App 即将上线」toast）；
+  12-05 热修仅收敛了 index/download/site-shell，源码化按热修范围保守移植，App 已发布后此提示属残留不一致
+- A4 真实登录验收（零弹窗签署 + AccountProfile 留痕）待用户授权后执行
