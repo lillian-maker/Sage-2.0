@@ -214,7 +214,7 @@
   document.querySelectorAll('.sage-account-menu,.nav-account').forEach(wireAccountHover);
   document.querySelectorAll('.cp-nav,.r-nav,.billing-nav').forEach(header=>{
    const links=header.querySelector('.cp-links,#r-menu');if(!links||links.querySelector('.mobile-download'))return;
-   const download=document.createElement('a');download.className='mobile-download';download.href=pageURL('download');download.dataset.appSoon='';download.textContent=text('下载','Download');links.append(download);
+   const download=document.createElement('a');download.className='mobile-download';download.href=pageURL('download');download.textContent=text('下载','Download');links.append(download);
   });
   document.querySelectorAll('.cp-menu,#r-menu-toggle').forEach(button=>{if(button.dataset.iconReady)return;button.dataset.iconReady='true';button.setAttribute('aria-label',document.documentElement.lang==='en'?'Open navigation menu':'打开导航菜单');button.innerHTML='<svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>';});
   document.querySelectorAll('.cp-tools,.r-tools,.nav-actions').forEach(tools=>{const language=tools.closest('header')?.querySelector('.sage-language');if(language&&tools.firstElementChild!==language)tools.prepend(language);});

@@ -164,7 +164,7 @@
  function hideToast(){toast?.classList.remove('is-visible');}
  function announceApp(trigger){
   if(!toast){toast=document.createElement('div');toast.className='sage-toast';toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');document.body.append(toast);}
-  toast.classList.remove('is-visible');toast.style.left='0px';toast.textContent=text('Sage App Coming soon, 敬请期待.','The Sage app is coming soon.');
+  toast.classList.remove('is-visible');toast.style.left='0px';toast.textContent=text('Sage App 即将上线, 敬请期待.','The Sage app is coming soon.');
   const rect=trigger.getBoundingClientRect(),width=toast.offsetWidth,height=toast.offsetHeight,center=rect.left+rect.width/2;
   const left=Math.max(16,Math.min(innerWidth-16-width,center-width/2)),below=rect.bottom+12+height<=innerHeight;
   toast.dataset.placement=below?'bottom':'top';toast.style.left=left+'px';toast.style.top=(below?rect.bottom+12:rect.top-12-height)+'px';
@@ -214,7 +214,7 @@
   document.querySelectorAll('.sage-account-menu,.nav-account').forEach(wireAccountHover);
   document.querySelectorAll('.cp-nav,.r-nav,.billing-nav').forEach(header=>{
    const links=header.querySelector('.cp-links,#r-menu');if(!links||links.querySelector('.mobile-download'))return;
-   const download=document.createElement('a');download.className='mobile-download';download.href=pageURL('download');download.dataset.appSoon='';download.textContent=text('Download','Download');links.append(download);
+   const download=document.createElement('a');download.className='mobile-download';download.href=pageURL('download');download.textContent=text('Download','Download');links.append(download);
   });
   document.querySelectorAll('.cp-menu,#r-menu-toggle').forEach(button=>{if(button.dataset.iconReady)return;button.dataset.iconReady='true';button.setAttribute('aria-label',document.documentElement.lang==='en'?'Open navigation menu':'Open navigation menu');button.innerHTML='<svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>';});
   document.querySelectorAll('.cp-tools,.r-tools,.nav-actions').forEach(tools=>{const language=tools.closest('header')?.querySelector('.sage-language');if(language&&tools.firstElementChild!==language)tools.prepend(language);});

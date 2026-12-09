@@ -14,9 +14,12 @@ assert.ok(language.includes("event.key==='Escape'"), 'Language menu supports key
 assert.ok(!read('src/pages/content-pages.css').includes('summary::after'), 'Account name has no dropdown arrow');
 assert.ok(read('src/pages/content-pages.css').includes('.nav-account:not([open])>.account-dropdown{display:none}'), 'Closed account dropdown must not retain overflow geometry');
 assert.ok(read('src/pages/content-pages.css').includes('.nav-account .account-dropdown{right:0;max-width:calc(100vw - 32px)}'), 'Account dropdown stays within the narrow viewport');
-for(const name of ['index.template.html','pages/profile.html','pages/trial.html']){
+for(const [name, expected, note] of [
+ ['index.template.html',/href="pages\/download\.html">下载/,'released app download links to the download page'],
+ ['pages/profile.html',/href="download\.html" data-app-soon>下载/,'navigation download announces the upcoming app'],
+ ['pages/trial.html',/href="download\.html" data-app-soon>下载/,'navigation download announces the upcoming app']]){
  const header=read('src/'+name).match(/<header\b[\s\S]*?<\/header>/)[0];
- assert.ok(/href="(?:pages\/)?download\.html" data-app-soon>下载/.test(header), `${name}: navigation download announces the upcoming app`);
+ assert.ok(expected.test(header), `${name}: ${note}`);
  assert.ok(!header.includes('咨询和演示'), `${name}: consultation stays out of the top navigation`);
 }
 for(const name of ['billing']){
