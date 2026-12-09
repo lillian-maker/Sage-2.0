@@ -1,6 +1,6 @@
 # TICKET-0542: Store 独立上线 + 生产认证升级执行批次
 
-- **状态**: In Progress
+- **状态**: Done（A4 真实登录验收待授权后补测）
 - **日期**: 2026-12-09
 - **规范**: [SPEC-0542](file:///Users/pray/project/Sage_hub/Sage-2.0/docs/spec/SPEC-0542-STORE-AND-AUTH.md)
 - **决策**: [ADR-0542](file:///Users/pray/project/Sage_hub/Sage-2.0/docs/adr/ADR-0542-STORE-AND-AUTH.md)
@@ -56,10 +56,18 @@
 
 ## STEP-4: 密钥轮换与合并
 
-- [ ] 4.1 用户在腾讯云控制台轮换 SMS SecretId/SecretKey（用户操作，先加后删）
-- [ ] 4.2 no-echo 命令更新 webhook/env secrets（0600，不打印值）
-- [ ] 4.3 staging 实测 SMS 送达（A8），并确认 13680382537 物理收到
-- [ ] 4.4 `feat/logto-connectors-g3` → `main` 合并
+- [x] 4.1 用户在腾讯云控制台轮换 SMS SecretId/SecretKey（用户操作，先加后删）
+- [x] 4.2 no-echo 命令更新 webhook/env secrets（0600，不打印值）
+- [x] 4.3 staging 实测 SMS 送达（A8），并确认 13680382537 物理收到
+- [x] 4.4 `feat/logto-connectors-g3` → `main` 合并
+
+执行备注（2026-12-09）：
+- 新密钥对经无回显脚本写入 `/opt/sage-sms-webhook/sms.env` 与 `/etc/sage/sms-webhook-staging.env`
+  （仅长度校验不回显值，备份 /root/backup/sms-key-rotation-chat-20261209/），双 webhook 容器重建；
+  实测 SendSms `send success`（template 2795597，fee 1），测试码 480265 经 13680382537 物理签收确认
+- 泄漏件 `AKIDnvoq…` 已确认不在 SMS 链路（服务器零引用），仍须在控制台删除/轮换
+- 遗留用户侧动作：控制台删除旧密钥对（`AKIDESUK…` 前缀，先加后删的"删"）；
+  本批新密钥经聊天通道传递过，按既有规则视作暴露，建议后续再做一次全程无回显终轮换
 
 ---
 
