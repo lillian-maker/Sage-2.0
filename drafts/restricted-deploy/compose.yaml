@@ -33,9 +33,25 @@ x-app: &app
     SAGE_AUTH_GOOGLE_ENABLED: "0"
     SAGE_AUTH_REGISTRATION_ENABLED: "0"
     SAGE_AUTH_CAPTCHA_ENABLED: "0"
-    # G6: keep legacy entries open and OIDC closed until the production switch is approved.
-    SAGE_AUTH_LEGACY_LOGIN_ENABLED: ${SAGE_AUTH_LEGACY_LOGIN_ENABLED:-1}
-    SAGE_AUTH_OIDC_ENABLED: ${SAGE_AUTH_OIDC_ENABLED:-0}
+    # Production auth switch (TICKET-0542 STEP-3): legacy entries closed, OIDC open.
+    SAGE_AUTH_LEGACY_LOGIN_ENABLED: "0"
+    SAGE_AUTH_OIDC_ENABLED: "1"
+    SAGE_OIDC_ISSUER: https://auth.sagegogo.com/oidc
+    SAGE_OIDC_CLIENT_ID: e3zwutfqpnh90ywhh1ul1
+    SAGE_OIDC_REDIRECT_URI: https://sagegogo.com/api/auth/oidc/callback
+    SAGE_OIDC_POST_LOGOUT_REDIRECT_URI: https://sagegogo.com/
+    SAGE_OIDC_SCOPE: openid profile email phone
+    # Registration terms auto-signing (TICKET-0542 STEP-3): accepted terms are recorded, never block login.
+    SAGE_AUTH_REGISTRATION_TERMS_READY: "1"
+    SAGE_AUTH_REGISTRATION_TERMS_VERSION: "2026-11-01"
+    SAGE_AUTH_REGISTRATION_TERMS_URL: https://sagegogo.com/pages/terms.html
+    SAGE_AUTH_REGISTRATION_PRIVACY_URL: https://sagegogo.com/pages/privacy.html
+    # Desktop bearer sessions (BR-19/BR-20).
+    SAGE_DESKTOP_OIDC_ISSUER: https://auth.sagegogo.com/oidc
+    SAGE_DESKTOP_OIDC_JWKS_URI: https://auth.sagegogo.com/oidc/jwks
+    SAGE_DESKTOP_OIDC_AUDIENCE: https://api.sagegogo.com
+    SAGE_DESKTOP_OIDC_CLIENT_ID: 4vbx77q3uad757gpcl9oj
+    SAGE_DESKTOP_OIDC_SCOPE: desktop.commerce.read
     SAGE_ACCOUNT_DELETION_ENABLED: "0"
   networks: [backend]
 
@@ -78,6 +94,8 @@ services:
       - django_key
       - source: db_runtime_password
         target: db_password
+      - source: auth_credentials
+        target: auth_credentials.json
     volumes: [avatars:/app/media]
     networks:
       backend: {}
@@ -97,6 +115,8 @@ services:
     environment:
       <<: *app-environment
       SAGE_DB_USER: sage_migrate
+      # The migrate process carries no vendor credentials; keep the entrypoint gate closed.
+      SAGE_AUTH_OIDC_ENABLED: "0"
     secrets:
       - django_key
       - source: db_migrate_password
@@ -128,6 +148,8 @@ services:
     extra_hosts:
       app: "${SAGE_APP_IP:?Set the application address}"
     secrets: [tls_certificate, tls_key, preview_htpasswd]
+    # Host directory with the released installers; the download page links /downloads/<name>.
+    volumes: ["/opt/sage-downloads:/srv/sage/dist/downloads:ro"]
     networks:
       edge: {}
       frontend: {ipv4_address: "${SAGE_GATEWAY_IP:?Set the exact gateway address}"}
@@ -166,3 +188,4 @@ secrets:
   tls_certificate: {file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/tls.crt"}
   tls_key: {file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/tls.key"}
   preview_htpasswd: {file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/preview_htpasswd"}
+  auth_credentials: {file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/auth_credentials.json"}
