@@ -33,6 +33,17 @@ from .models import (AuditEvent, AuthThrottle, BillingAccount, LoginChallenge,
 logger = logging.getLogger('sage')
 _DEFAULT_EMAIL_TEMPLATE = object()
 
+# The switch closes sign-in that bypasses the unified IdP and the machinery that only
+# exists to feed it. It deliberately does NOT close account maintenance: recovery is the
+# only path for accounts whose sole credential is still a legacy password, and cancel /
+# invitation-check / challenges / verify back contract §11 G6 obligations that must keep
+# working during the dual-rail window. Google stays open here on purpose (2026-12-08
+# ruling) — it is a separate sign-in decision, not a legacy-password entry.
+LEGACY_LOGIN_PATHS = frozenset({
+    'auth/password-login', 'auth/register/start', 'auth/register/verify',
+    'auth/captcha', 'auth/resend',
+})
+
 
 def health(request, *, readiness=False):
     """Process/schema probes only: never imply payments or delivery are available."""
@@ -151,6 +162,8 @@ def membership(request, financial=False):
 def session_data(request):
     from .authentication import captcha_ready, registration_ready, registration_terms_ready, recovery_ready
     from .google_auth import ready as google_ready
+    from . import oidc_rp
+    oidc_ready = oidc_rp.ready()
     original_email = request.user.is_authenticated and LoginIdentity.objects.filter(user=request.user,method='email').exists()
     original_phone = request.user.is_authenticated and LoginIdentity.objects.filter(user=request.user,method='phone').exists()
     google_managed = request.user.is_authenticated and not original_email and not original_phone and LoginIdentity.objects.filter(user=request.user,method='google').exists()
@@ -165,6 +178,9 @@ def session_data(request):
                 'phone_password_reset': bool(captcha_ready() and recovery_ready('phone') and (not request.user.is_authenticated or original_phone)),
                 'google_login': google_ready(),
                 'google_registration': google_ready() and registration_terms_ready(),
+                'oidc_login': oidc_ready,
+                'oidc_registration': oidc_ready and settings.AUTH_REGISTRATION_TERMS_READY,
+                'legacy_login': bool(settings.AUTH_LEGACY_LOGIN_ENABLED),
                 'captcha_app_id': str(settings.CAPTCHA_APP_ID) if captcha_ready() else None,
                 'registration_terms_version': settings.AUTH_REGISTRATION_TERMS_VERSION if registration_terms_ready() else None,
                 'registration_terms_url': settings.AUTH_REGISTRATION_TERMS_URL if registration_terms_ready() else None,
@@ -481,6 +497,7 @@ def _api_request(request, path):
         'auth/recovery/verify': ('POST',), 'auth/recovery/complete': ('POST',),
         'auth/resend': ('POST',), 'auth/cancel': ('POST',),
         'auth/google/start': ('POST',), 'auth/google/callback': ('GET',),
+        'auth/oidc/start': ('POST',), 'auth/oidc/callback': ('GET',), 'auth/oidc/logout': ('POST',),
         'auth/google/resume': ('POST',), 'auth/google/register': ('POST',),
         'auth/google/bind-password': ('POST',), 'auth/google/bind-code/start': ('POST',),
         'auth/google/bind-code/verify': ('POST',), 'auth/google/bind': ('POST',),
@@ -502,6 +519,7 @@ def _api_request(request, path):
         'billing/organization/usage': ('GET',),
         'billing/organization/members/remove': ('POST',),
         'billing/organization/members/role': ('POST',),
+        'billing/organization/members/shared-limit': ('POST',),
         'billing/organization/seats/assignment': ('POST',),
         'billing/organization/invitations': ('GET', 'POST'),
         'billing/organization/invitations/revoke': ('POST',),
@@ -513,6 +531,10 @@ def _api_request(request, path):
         'billing/my-usage': ('GET',),
         'billing/purchase-quotes': ('POST',),
         'billing/purchase-catalog': ('GET',),
+        'store/workflows': ('GET',), 'store/signups': ('POST',),
+        'store/keys': ('GET', 'POST'), 'store/budget': ('POST',),
+        'store/device': ('GET',), 'store/device/account': ('GET',),
+        'store/device/confirm': ('POST',), 'store/device/deny': ('POST',),
     }
     methods = routes.get(path)
     if path.startswith('billing/orders/'):
@@ -529,10 +551,15 @@ def _api_request(request, path):
         methods = ('GET',)
     if re.fullmatch(r'billing/orders/[^/]+/refunds', path):
         methods = ('POST',)
+    store_key = re.fullmatch(r'store/keys/([^/]+)/(update|rotate|revoke|calls)', path)
+    if store_key:
+        methods = ('GET',) if store_key.group(2) == 'calls' else ('POST',)
     if methods and request.method not in methods:
         result = error(request, 'METHOD_NOT_ALLOWED', 405)
         result['Allow'] = ', '.join(methods)
         return result
+    if path in LEGACY_LOGIN_PATHS and not settings.AUTH_LEGACY_LOGIN_ENABLED:
+        return error(request, 'LEGACY_AUTH_DISABLED', 503, '旧登录入口已关闭，请使用统一登录。')
     try:
         from .account import dispatch, session_is_active, revoke_current_session
         if request.method == 'POST' and path.startswith('auth/') and request.GET:
@@ -547,6 +574,10 @@ def _api_request(request, path):
             return check_request(request)
         if path == 'auth/session':
             return JsonResponse(session_data(request))
+        if path.startswith('auth/oidc/') and path in routes:
+            from . import oidc_rp
+            return {'auth/oidc/start': oidc_rp.start, 'auth/oidc/callback': oidc_rp.callback,
+                'auth/oidc/logout': oidc_rp.logout}[path](request)
         if path.startswith('auth/google/') and path in routes:
             from . import google_auth
             return {'auth/google/start':google_auth.start,'auth/google/callback':google_auth.callback,
@@ -574,6 +605,9 @@ def _api_request(request, path):
         if path == 'auth/password-reset':
             return password_reset(request)
         if path == 'auth/logout':
+            from . import oidc_rp
+            if oidc_rp.ready():
+                return oidc_rp.logout(request)
             payload(request, ())
             revoke_current_session(request)
             logout(request)
@@ -584,8 +618,31 @@ def _api_request(request, path):
             return JsonResponse(result)
         if path.startswith('payments/webhooks/'):
             return error(request, 'CHANNEL_UNAVAILABLE', 503)
+        if path == 'store/workflows':
+            from . import store
+            return store.workflows(request)
+        if path == 'store/signups':
+            if not request.user.is_authenticated:
+                return error(request, 'AUTH_REQUIRED', 401, '请先登录。')
+            from . import store
+            return store.signup(request)
         if not request.user.is_authenticated:
             return error(request, 'AUTH_REQUIRED', 401, '请先登录。')
+        if path.startswith('store/') and path not in routes and not store_key:
+            from . import store_web
+            result = store_web.dispatch(request, path)
+            if result is not None:
+                return result
+        if path.startswith('store/') and (path in routes or store_key):
+            from . import store_keys
+            if store_key:
+                return getattr(store_keys, store_key.group(2))(request, store_key.group(1))
+            return {('store/keys', 'GET'): store_keys.console, ('store/keys', 'POST'): store_keys.create,
+                    ('store/budget', 'POST'): store_keys.set_budget,
+                    ('store/device', 'GET'): store_keys.device_lookup,
+                    ('store/device/account', 'GET'): store_keys.device_account,
+                    ('store/device/confirm', 'POST'): store_keys.device_confirm,
+                    ('store/device/deny', 'POST'): store_keys.device_deny}[(path, request.method)](request)
         if path in ('account/business-invitations', 'account/business-invitations/accept'):
             from .commerce import subscriptions
             if request.method == 'GET':
@@ -756,6 +813,18 @@ def _api_request(request, path):
             else:
                 result = {'account_id':str(member.account_id), **subscriptions.assign_seat(member.account, request.user, **data)}
             return JsonResponse(result)
+        if path == 'billing/organization/members/shared-limit':
+            if request.GET:
+                raise ValueError('INVALID_REQUEST')
+            from .account import require_sensitive
+            require_sensitive(request, member.account)
+            data = payload(request, ('membership_id', 'quantity', 'expected_version', 'request_key', 'confirm'))
+            quantity = data['quantity']
+            if data['confirm'] is not True or not (quantity is None or (type(quantity) is int and 0 <= quantity <= 10_000_000)):
+                raise ValueError('INVALID_REQUEST')
+            return JsonResponse({'account_id': str(member.account_id), **commerce.set_shared_limit(
+                member.account, request.user, data['membership_id'], None if quantity is None else str(quantity),
+                expected_version=data['expected_version'], request_key=data['request_key'])})
         if path == 'billing/organization/members/remove':
             if request.GET:
                 raise ValueError('INVALID_REQUEST')
@@ -982,6 +1051,8 @@ def _api_request(request, path):
             return error(request, code, 409)
         if code == 'SUBSCRIPTION_EXPIRED':
             return error(request, code, 422)
+        if code in ('LIMIT_CHANGED', 'INVALID_LIMIT_VERSION'):
+            return error(request, code, 409 if code == 'LIMIT_CHANGED' else 422)
         if code == 'SENSITIVE_CONFIRMATION_REQUIRED':
             return error(request, code, 403, '请先完成身份确认，再重新操作。')
         if code == 'OWNER_ROLE_PROTECTED':

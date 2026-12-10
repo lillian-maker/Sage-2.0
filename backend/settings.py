@@ -109,6 +109,16 @@ GOOGLE_CLIENT_ID = os.environ.get('SAGE_GOOGLE_CLIENT_ID', '')
 GOOGLE_CLIENT_SECRET = os.environ.get('SAGE_GOOGLE_CLIENT_SECRET', '')
 GOOGLE_REDIRECT_URI = os.environ.get('SAGE_GOOGLE_REDIRECT_URI', '')
 GOOGLE_BRAND_READY = os.environ.get('SAGE_GOOGLE_BRAND_READY') == '1'
+# Website OIDC RP (Logto). Default closed; production values arrive in G6.
+AUTH_OIDC_ENABLED = os.environ.get('SAGE_AUTH_OIDC_ENABLED') == '1'
+OIDC_ISSUER = os.environ.get('SAGE_OIDC_ISSUER', '')
+OIDC_CLIENT_ID = os.environ.get('SAGE_OIDC_CLIENT_ID', '')
+OIDC_CLIENT_SECRET = os.environ.get('SAGE_OIDC_CLIENT_SECRET', '')
+OIDC_REDIRECT_URI = os.environ.get('SAGE_OIDC_REDIRECT_URI', '')
+OIDC_POST_LOGOUT_REDIRECT_URI = os.environ.get('SAGE_OIDC_POST_LOGOUT_REDIRECT_URI', '')
+OIDC_SCOPE = os.environ.get('SAGE_OIDC_SCOPE', 'openid profile email phone')
+# Legacy email/phone/Google entries stay until G7; G6 flips this off after OIDC is verified.
+AUTH_LEGACY_LOGIN_ENABLED = os.environ.get('SAGE_AUTH_LEGACY_LOGIN_ENABLED', '0') == '1'
 AUTH_REGISTRATION_ENABLED = os.environ.get('SAGE_AUTH_REGISTRATION_ENABLED') == '1'
 AUTH_REGISTRATION_TERMS_VERSION = os.environ.get('SAGE_AUTH_REGISTRATION_TERMS_VERSION', '')
 AUTH_REGISTRATION_TERMS_URL = os.environ.get('SAGE_AUTH_REGISTRATION_TERMS_URL', '')
@@ -196,6 +206,27 @@ OPERATIONS_EMAIL_RECIPIENT = os.environ.get('SAGE_OPERATIONS_EMAIL_RECIPIENT', '
 OPERATIONS_SMS_TEMPLATE_ID = os.environ.get('SAGE_OPERATIONS_SMS_TEMPLATE_ID', '')
 OPERATIONS_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_OPERATIONS_SMS_TEMPLATE_APPROVED') == '1'
 OPERATIONS_SMS_RECIPIENT = os.environ.get('SAGE_OPERATIONS_SMS_RECIPIENT', '')
+# Sage Store launch notices stay closed until each template is filed and approved.
+SITE_URL = os.environ.get('SAGE_SITE_URL', 'https://sagegogo.com/')
+# What AI tools call (remote MCP, device grant, install guide). Account pages stay on SITE_URL.
+STORE_PUBLIC_URL = os.environ.get('SAGE_STORE_PUBLIC_URL', 'https://store.sagegogo.com')
+STORE_LAUNCH_SMS_TEMPLATE_ID = os.environ.get('SAGE_STORE_LAUNCH_SMS_TEMPLATE_ID', '')
+STORE_LAUNCH_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_STORE_LAUNCH_SMS_TEMPLATE_APPROVED') == '1'
+STORE_LAUNCH_SES_TEMPLATE_ID = os.environ.get('SAGE_STORE_LAUNCH_SES_TEMPLATE_ID', '')
+# Sage Store runs. Uploaded inputs, appeal images and copied report images live here,
+# outside the avatar directory, and are deleted by `store_cleanup` after 30 days.
+STORE_FILE_ROOT = Path(os.environ.get('SAGE_STORE_FILE_ROOT', str(BASE_DIR / 'tmp' / 'store')))
+# Content-review workbench (MCP, Streamable HTTP). The service key is `key_id.secret`
+# and is injected by the operator; with either value empty, runs fail and are refunded.
+STORE_REVIEW_MCP_URL = os.environ.get('SAGE_STORE_REVIEW_MCP_URL', '')
+STORE_REVIEW_KEY = os.environ.get('SAGE_STORE_REVIEW_KEY', '')
+STORE_REVIEW_TIMEOUT = 20
+STORE_REVIEW_CONCURRENT_JOBS = 5
+STORE_REVIEW_DAILY_IMAGES = 200
+STORE_REVIEW_DAILY_SITE_IMAGES = 500
+STORE_APPEAL_SMS_TEMPLATE_ID = os.environ.get('SAGE_STORE_APPEAL_SMS_TEMPLATE_ID', '')
+STORE_APPEAL_SMS_TEMPLATE_APPROVED = os.environ.get('SAGE_STORE_APPEAL_SMS_TEMPLATE_APPROVED') == '1'
+STORE_APPEAL_SES_TEMPLATE_ID = os.environ.get('SAGE_STORE_APPEAL_SES_TEMPLATE_ID', '')
 # Versioned, reviewed plain-text documents supplied before sales approval.
 # Each version: {'approved': True, 'zh': {'title': ..., 'paragraphs': [...]}, 'en': ...}.
 BILLING_TERMS_DOCUMENTS = {}

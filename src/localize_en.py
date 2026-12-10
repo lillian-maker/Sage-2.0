@@ -841,11 +841,12 @@ Shopify 店铺诊断	Shopify store diagnosis
 权限、积分与保存规则	Permissions, credits and retention rules
 官网中的方案和流程图是产品设计说明，不代表相应能力已接入或上线。	Website plans and diagrams describe the product design. They do not imply that the corresponding capabilities are connected or live.
 返回产品	Back to product
-桌面客户端	Desktop app
-Sage App，即将上线。	The Sage app is coming soon.
-桌面客户端正在完成最后的开发与测试。上线前，你可以先观看产品交互演示，或预约一次一对一演示。	We are finishing development and testing of the desktop app. Until it ships, watch the product walkthrough or book a one-to-one demo.
-即将上线	Coming soon
-安装包、支持平台与文件校验信息，将在发布时一并公布。	Installers, supported platforms and file checksums will be published with the release.
+下载 Sage 桌面客户端	Download Sage for desktop
+Sage 0.2.6 · macOS 13 及以上 · Apple Silicon（arm64）。安装包已通过 Apple 公证。	Sage 0.2.6 · macOS 13 or later · Apple Silicon (arm64). The installer is notarized by Apple.
+macOS 客户端	macOS app
+v0.2.6 · 已公证	v0.2.6 · Notarized
+文件 Sage-0.2.6-arm64.dmg · 625 MB · 下载后可对照 SHA-256 校验值。	Sage-0.2.6-arm64.dmg · 625 MB · Compare against the SHA-256 checksum after download.
+下载 Sage-0.2.6-arm64.dmg	Download Sage-0.2.6-arm64.dmg
 尚未发布	Not released
 待确认	To be confirmed
 一个经营问题	One business question
@@ -853,15 +854,15 @@ Sage App，即将上线。	The Sage app is coming soon.
 先看 Sage 如何工作。	See how Sage works first.
 在 AI 团队页观看一个任务的完整过程：计划确认、多专家编排、真人审核、授权与验收。	Watch one complete task on the AI team page: plan confirmation, multi-specialist orchestration, human review, authorization and acceptance.
 观看交互演示	Watch the walkthrough
-正式发布时，一并提供。	Included with the official release.
-更新说明	Release notes
-版本变更与已知问题	Version changes and known issues
+安装前须知	Before you install
 系统要求	System requirements
-实际支持的平台与最低配置	Supported platforms and minimum specifications
-安装指引	Installation guide
-安装、升级与失败处理	Installation, upgrades and troubleshooting
+macOS 13 及以上，Apple Silicon（arm64）。Intel 机型暂不支持。	macOS 13 or later, Apple Silicon (arm64). Intel Macs are not supported yet.
+首次打开	First launch
+若系统拦截，请在「系统设置 → 隐私与安全性」中选择仍要打开。	If macOS blocks the app, choose Open Anyway in System Settings → Privacy & Security.
 文件校验	File verification
-可核验的发布来源与完整性	Verifiable release source and file integrity
+SHA-256：8fe2ff47d95c136af67c00f97ed340122eee3a615f6728d17ec9fbea154c80ea	SHA-256 8fe2ff47d95c136af67c00f97ed340122eee3a615f6728d17ec9fbea154c80ea
+版本说明	Release notes
+0.2.6 增加数据目录钥匙串启动封印校验与旧版本平滑迁移确认流程。	0.2.6 adds data directory keychain startup seal verification and legacy migration confirmation.
 把 Sage 带进<br>你的经营流程。	Bring Sage into<br>your business operations.
 启用既有产品，或围绕企业的真实问题，共同定义落地路径。	Start with the existing product, or shape a deployment around your business needs.
 企业服务路径	Enterprise service paths
@@ -1375,7 +1376,7 @@ def write_content_page(source, destination, name, html, titles, english_body=Non
     js = ''.join(f'<script src="{item}.js?v={versions[item + ".js"]}" defer></script>' for item in ['content-pages'] + dependencies)
     items = [('产品','../index.html#product'),('AI 团队','team.html'),('企业服务','enterprise.html'),('价格','pricing.html'),('文档','docs.html')]
     nav = ''.join(f'<a href="{url}"' + (' aria-current="page"' if url == name + '.html' else '') + f'>{label}</a>' for label,url in items)
-    header = f'<a class="cp-skip" href="#main">跳至内容</a><header class="cp-nav"><a class="cp-brand" href="../index.html" aria-label="Sage 首页"><img class="sage-logo" src="../assets/brand/sage-logo-product.svg" width="112" height="49" alt="Sage"></a><button class="cp-menu" type="button" aria-expanded="false" aria-controls="cp-navigation">菜单</button><nav id="cp-navigation" class="cp-links" aria-label="主导航">{nav}</nav><div class="cp-tools"><a href="{name}-en.html" lang="en" aria-label="切换到英文版">中文 ⌄</a><a class="cp-account" href="auth.html">登录</a><a class="cp-consult" href="download.html" data-app-soon>下载</a></div></header>'
+    header = f'<a class="cp-skip" href="#main">跳至内容</a><header class="cp-nav"><a class="cp-brand" href="../index.html" aria-label="Sage 首页"><img class="sage-logo" src="../assets/brand/sage-logo-product.svg" width="112" height="49" alt="Sage"></a><button class="cp-menu" type="button" aria-expanded="false" aria-controls="cp-navigation">菜单</button><nav id="cp-navigation" class="cp-links" aria-label="主导航">{nav}</nav><div class="cp-tools"><a href="{name}-en.html" lang="en" aria-label="切换到英文版">中文 ⌄</a><a class="cp-account" href="auth.html">登录</a><a class="cp-consult" href="download.html">下载</a></div></header>'
     footer = '<footer class="cp-footer"><a href="../index.html">Sage · 你的出海 AI 团队</a><div><a href="docs.html">产品文档</a><a href="pricing.html">订阅方案</a><a href="enterprise.html#cooperation">企业合作</a></div></footer>'
     document = f'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{titles[name]} · Sage</title><meta name="description" content="Sage 的{titles[name]}：了解专业岗位、企业实施与产品使用规则。"><link rel="icon" href="../assets/favicon.svg">{styles}{js}</head><body class="content-site content-{name}">{header}{html}{footer}</body></html>'
     (destination / (name + '.html')).write_text(document.replace('{{SAGE_DOCS_STATIC}}', static_documentation(source)) if name == 'docs' else document, encoding='utf-8')
@@ -1401,7 +1402,7 @@ def write_content_page(source, destination, name, html, titles, english_body=Non
 def build_localized_pages(root):
     """Wrap legacy page fragments and emit reviewed English routes and scripts."""
     source, destination = root / 'src/pages', root / 'pages'
-    titles = {'team':'AI 团队','enterprise':'企业服务','pricing':'价格','docs':'文档','download':'Sage App','product':'产品方案','privacy':'隐私政策','terms':'服务条款'}
+    titles = {'team':'AI 团队','enterprise':'企业服务','pricing':'价格','docs':'文档','download':'下载 Sage','product':'产品方案','privacy':'隐私政策','terms':'服务条款'}
     scripts = {'team':['catalog-data','team-page'], 'enterprise':['info-pages'], 'pricing':['info-pages'], 'product':['catalog-data','catalog']}
     for path in source.glob('*.js'):
         if path.stem in {'billing', 'auth', 'profile', 'notifications', 'docs-page', 'docs-articles-en'}:
@@ -1433,7 +1434,8 @@ def build_localized_pages(root):
         if '<!doctype' not in html.lower():
             styles = ''.join(f'<link rel="stylesheet" href="{name}.css">' for name in ['redesign','pages','catalog','team-page','info-pages'])
             nav = '<nav id="r-menu" class="r-links" aria-label="主导航"><a href="../index.html#product">产品</a><a href="team.html">AI 团队</a><a href="enterprise.html">企业服务</a><a href="pricing.html">价格</a><a href="docs.html">文档</a></nav>'
-            header = f'<header class="r-nav"><a class="r-brand" href="../index.html"><img class="sage-logo" src="../assets/brand/sage-logo-product.svg" width="112" height="49" alt="Sage"></a><button id="r-menu-toggle" type="button" aria-expanded="false" aria-controls="r-menu" aria-label="打开导航菜单">☰</button>{nav}<div class="r-tools"><a class="page-language" href="{path.stem}-en.html">English</a><a href="auth.html">登录</a><a class="r-button small" href="download.html" data-app-soon>下载</a></div></header>'
+            download_href = '#main' if path.stem == 'download' else 'download.html'
+            header = f'<header class="r-nav"><a class="r-brand" href="../index.html"><img class="sage-logo" src="../assets/brand/sage-logo-product.svg" width="112" height="49" alt="Sage"></a><button id="r-menu-toggle" type="button" aria-expanded="false" aria-controls="r-menu" aria-label="打开导航菜单">☰</button>{nav}<div class="r-tools"><a class="page-language" href="{path.stem}-en.html">English</a><a href="auth.html">登录</a><a class="r-button small" href="{download_href}">下载</a></div></header>'
             footer = '<footer class="r-footer"><a href="../index.html">Sage</a><p>AI 团队，立足真实业务。</p></footer>'
             js = ''.join(f'<script src="{name}.js" defer></script>' for name in scripts.get(path.stem,[]) + ['site-shell'])
             layout = '<style>.r-links{display:flex;align-items:center;gap:24px}.r-links a,.r-tools a{white-space:nowrap}.r-tools{display:flex;align-items:center;gap:24px}.r-footer{padding:48px 0;display:flex;gap:24px;align-items:center;flex-wrap:wrap}html[lang="en"] .info-page-head h1{font-size:clamp(36px,4.5vw,64px)}html[lang="en"] .tp-person span{line-height:1.5}html[lang="en"] .tp-constellation h3{font-size:22px}@media(max-width:900px){.r-nav{flex-wrap:wrap;gap:18px}.r-links{order:3;width:100%;overflow:auto;gap:24px;padding-bottom:8px}.r-tools{margin-left:auto;gap:16px}.r-footer{display:block}.r-footer>*{margin-bottom:16px}}</style>'

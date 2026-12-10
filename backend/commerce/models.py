@@ -745,7 +745,7 @@ class BillingNotification(models.Model):
              'renewal_reminder','renewal_notice_blocked','invoice_requested','invoice_sent',
              'account_security','member_removed','member_role_changed','plan_changed',
              'service_refund_requested','service_refund_refunded','service_refund_failed','seats_purchased','seat_capacity_ending',
-             'next_seats_purchased','seats_reduced')
+             'next_seats_purchased','seats_reduced','store_appeal_decided')
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     account = models.ForeignKey('backend.BillingAccount', null=True, on_delete=models.PROTECT)
     recipient_user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)

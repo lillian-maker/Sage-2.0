@@ -47,9 +47,9 @@ def page_metadata(html, name, english=False):
         'enterprise': ('了解 Sage 标准产品与专项实施的合作方式、阶段成果及验收安排。', 'Explore Sage product procurement, enterprise implementation, deliverables and acceptance stages.'),
         'docs': ('阅读 Sage 产品规则、场景说明、账户及订阅帮助文档。', 'Read Sage product rules, workflow guides, account documentation and subscription help.'),
         'pricing': ('查看 Sage 个人与企业订阅方案、Sage Credits 与计费规则。', 'Review Sage personal and business plans, Sage Credits and billing rules.'),
-        'download': ('Sage App 即将上线。了解发布计划，或先在网页中体验 Sage。', 'The Sage app is coming soon. Follow the release or try Sage on the web first.'),
+        'download': ('下载 Sage 桌面客户端（macOS，Apple Silicon），版本 0.2.6，已通过 Apple 公证。', 'Download the Sage desktop client for macOS (Apple Silicon), version 0.2.6, notarized by Apple.'),
         'trial': ('免费体验 Sage 的 VOC 机会洞察与 Shopify 店铺诊断。', 'Try Sage VOC opportunity insights and Shopify store diagnostics for free.'),
-        'auth': ('使用邮箱或手机号验证码，登录或注册 Sage 账户。', 'Sign in or register for a Sage account with an email or phone verification code.'),
+        'auth': ('使用 Sage 账号登录，或按页面提示注册新账号。', 'Sign in with your Sage account, or register a new one as prompted on the page.'),
         'notifications': ('查看 Sage 付款、订阅、退款、安全与成员变动通知。仅展示你有权查看的记录。', 'View Sage payment, subscription, refund, security and membership updates. Only authorized records are shown.'),
         'profile': ('管理 Sage 个人设置。账户资料仅在验证身份后展示。', 'Manage Sage personal settings. Account data requires identity verification.'),
         'billing': ('管理 Sage 账户、订阅与账单。账户资料仅在验证身份后展示。', 'Manage Sage accounts, subscriptions and billing. Account data requires identity verification.'),
@@ -57,6 +57,15 @@ def page_metadata(html, name, english=False):
         'product': ('Sage 产品方案预览。具体开放能力以产品内说明为准。', 'Sage product design preview. Available capabilities follow product disclosures.'),
         'privacy': ('Sage 隐私政策：我们收集哪些个人信息、如何使用与保护，以及你如何行使个人信息权利。', 'Sage Privacy Policy: what personal information we collect, how we use and protect it, and how to exercise your rights.'),
         'terms': ('Sage 服务条款：账户、使用规范、AI 生成内容、付费服务与责任等使用 Sage 的约定。', 'Sage Terms of Service: accounts, acceptable use, AI-generated content, paid services and liability.'),
+        'store': ('Sage Store：按结果付费的出海工作流。首批工作流筹备中，可登记需求，上架时通知你。', 'Sage Store: pay-per-outcome workflows for global commerce. The first workflows are in preparation; register interest and get notified at launch.'),
+        'store-content-review': ('工业级内容审核：按设计规范和合规规则逐张审核商品图，交付逐项结论的审核报告。筹备中，可登记需求。', 'Industrial-grade content review: per-image checks against design and compliance rules with itemized reports. In preparation; register your interest.'),
+        'store-storyboard': ('商品分镜：只给商品资料和卖点，交付故事板、参考画面、产品六视图和 15 秒视频。筹备中，可登记需求。', 'Product storyboard: from product details and selling points to a storyboard, reference frames, six views and a 15s video. In preparation; register your interest.'),
+        'store-data-collect': ('外部数据采集：按来源和条件采集电商与社媒公开数据，交付带出处的结构化数据集。筹备中，可登记需求。', 'External data collection: public e-commerce and social data delivered as a sourced, structured dataset. In preparation; register your interest.'),
+        'store-ad-diagnosis': ('广告诊断：读取 Meta、TikTok 广告报表，找出问题并给出调整建议。筹备中，可登记需求。', 'Ad diagnosis: reads Meta and TikTok ad reports, finds issues and suggests adjustments. In preparation; register your interest.'),
+        'store-device': ('授权 AI 工具使用 Sage Store：核对设备码，选择账户并设置这把 Key 的范围和预算。', 'Authorize an AI tool to use Sage Store: check the device code, choose an account and set the key’s scope and budgets.'),
+        'store-run': ('在网页运行工业级内容审核：上传图片、确认报价、逐张审核并验收交付。', 'Run industrial-grade content review on the web: upload images, confirm the quote, review each image and accept the delivery.'),
+        'store-confirm': ('确认 AI 工具发起的一笔超出单次上限的 Sage Store 费用。', 'Confirm a Sage Store charge started by an AI tool that is over the key’s per-run limit.'),
+        'store-viral-remake': ('爆款复刻：按参考视频结构复刻一条自己商品的投放视频，画面全部重做。筹备中，可登记需求。', 'Viral video remake: an ad video for your product that follows the reference structure with every frame remade. In preparation; register your interest.'),
     }
     description = descriptions[name][int(english)]
     title = re.search(r'<title>(.*?)</title>', html, re.S)[1]
@@ -219,6 +228,7 @@ def build():
         for entry in ('robots.txt', 'sitemap.xml'):
             shutil.copy2(ROOT / entry, output / entry)
         shutil.copytree(ROOT / 'assets/brand', output / 'assets/brand', dirs_exist_ok=True)
+        shutil.copytree(ROOT / 'install', output / 'install', dirs_exist_ok=True)
     print(f"Built {destination.name} ({destination.stat().st_size:,} bytes)")
 
 if __name__ == "__main__":

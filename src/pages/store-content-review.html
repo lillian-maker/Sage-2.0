@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>工业级内容审核 · Sage Store</title>
+  <link rel="icon" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="billing.css"><link rel="stylesheet" href="content-pages.css"><link rel="stylesheet" href="store.css">
+  <script src="store.js" defer></script>
+</head>
+<body class="store">
+  <a class="skip" href="#main">跳至内容</a>
+  <header class="billing-nav"><a class="billing-brand" href="../index.html"><img class="sage-logo" src="../assets/brand/sage-logo-product.svg" width="112" height="49" alt="Sage"></a><button id="r-menu-toggle" type="button" aria-expanded="false" aria-controls="r-menu" aria-label="打开导航菜单"><svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><nav id="r-menu" aria-label="主导航"><a href="../index.html#product">产品</a><a href="team.html">AI 团队</a><a href="enterprise.html">企业服务</a><a href="pricing.html">价格</a><a href="docs.html">文档</a></nav><div class="nav-actions"><a href="store-content-review-en.html" lang="en">English</a><a class="trial-account" href="auth.html">登录</a><a class="button primary" href="download.html">下载</a></div></header>
+  <main id="main" class="page">
+    <div class="store-crumb"><a href="store.html">Sage Store</a><span aria-hidden="true">/</span><span>商品上新</span><span aria-hidden="true">/</span><span>工业级内容审核</span></div>
+    <div class="store-detail">
+      <div>
+        <div class="store-title"><h1>工业级内容审核</h1><span class="store-chip is-prep">筹备中</span></div>
+        <p class="store-lead">按设计规范和合规规则审核商品或场景图片：测量物体之间的安全距离，并对法务合规、措辞、平台规则、设计常识逐项给出是否符合。</p>
+        <div class="store-status"><img src="icons/info-circle.svg" alt=""><span><b>筹备中：</b>暂不能试用或报价。可以先登记需求，上架时通知你。</span></div>
+        <section class="store-sec"><h2>结果单位与价格</h2><dl class="store-kv"><div><dt>结果单位</dt><dd>每张图一份审核报告</dd></div><div><dt>每次消耗</dt><dd>10 credits / 图（占位价）</dd></div><div><dt>计价类型</dt><dd>按交付物</dd></div></dl></section>
+        <section class="store-sec"><h2>需要你提供</h2><ul><li>一组图片，最多 20 张；png、jpg、webp，单张小于 20 MB</li><li>品类（选一个）：吸奶器、婴幼儿、家纺、家居、喂养、服纺、护肤、孕产、快消</li><li>审核规范：平台通用规范（暂不支持上传自己的规范）</li></ul><p class="store-small" style="margin-top:8px">缺少品类时，运行前会先问你。</p></section>
+        <section class="store-sec"><h2>交付物</h2><p>每张图一份审核报告：只列出不符合和无法判断的条目，写明类别、依据说明和问题位置（文字问题引用原文，画面问题在图上标出），底部写明本次覆盖范围；一批图另附一份汇总表（CSV）。样例在上架时提供。</p></section>
+        <section class="store-sec"><h2>结果定义</h2><div class="store-four"><div><span>算一次</span><p>一张图的审核报告</p></div><div><span>不收费</span><p>图片无法读取、格式不支持或超过 20 MB；图里没有可审核的内容；这张图没能完整审核</p></div><div><span>审核规范</span><p>按平台通用规范审核；暂不支持上传自己的规范</p></div><div><span>怎么申诉</span><p>交付后 3 天内在结果页申诉，2 个工作日内答复</p></div></div></section>
+        <section class="store-sec" style="border:0"><h2>不做什么</h2><p>不修改图片；本期不识别材质；合规结论只依据平台规则库，不构成法律意见。</p></section>
+      </div>
+      <aside class="store-aside"><div class="store-buy"><div class="store-buy__price"><b>10 credits</b><span>/ 图 · 占位价</span></div>
+        <p class="store-buy__note" data-store-prep>筹备中，暂不能试用、报价或接入 AI 工具。<br>登记需求后，上架时通知你。</p>
+        <div data-store-run hidden>
+          <p class="store-buy__note">运行前先报价；交付合格才扣 credits，<br>交付后 3 天内可申诉。</p>
+          <div class="store-buy__trial" data-store-trial><span>首次免费试用</span><b>5 张图</b></div>
+          <a class="button primary" href="store-run.html" data-store-run-link>登录后试用</a>
+          <button class="button secondary" type="button" id="store-copy-prompt">接入其他 AI 工具</button>
+          <p class="store-buy__sub">复制一句话，粘贴到 ChatGPT、Claude、扣子等 AI 工具</p>
+        </div>
+        <div data-store-signup="content-review">
+          <label class="store-notify"><input type="checkbox" data-store-notify checked><span>上架时通知我<small>发短信到你绑定的手机号；没绑的发到注册邮箱。</small></span></label>
+          <p class="store-buy__hint" data-store-updates-off hidden>你已关闭“产品动态”，上架时不会通知你。<a href="profile.html#notifications">去个人设置打开</a></p>
+          <button class="button primary" type="button" data-store-signup-button>登记需求</button>
+          <p class="store-buy__hint" data-store-login-hint>未登录时先登录，登录后回到这一页完成登记。</p>
+          <p class="store-buy__status" role="status" data-store-status></p>
+        </div>
+      </div></aside>
+    </div>
+  </main>
+  <footer class="footer"><span>Sage · 你的出海 AI 团队</span><span>深圳主体 · 人民币计价 · Sage Credits</span></footer>
+</body>
+</html>

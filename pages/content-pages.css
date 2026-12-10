@@ -330,3 +330,46 @@ body[data-auth-page] #auth-reset-link{display:block;color:#396397}
 /* Pricing: the purchase status is read before the reference prices. */
 .pricing-page .notice{margin:0 0 20px;padding:12px 16px;border:1px solid #e4e9ef;border-top:1px solid #e4e9ef;border-radius:10px;background:#f4f7fb;color:#202b38;font-size:14px;line-height:1.6}
 .pricing-page .plan-pending dd{background:none;border:0;padding:0;color:#63758a;font-size:12px}
+/* Product switcher in the main navigation (built by site-shell.js); panel matches the language menu. */
+.sage-product{position:relative;display:flex;align-items:center;align-self:stretch}
+.sage-product .sage-product-toggle{display:inline-flex;align-items:center;gap:4px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;white-space:nowrap;cursor:pointer}
+.sage-product-toggle svg{width:12px;height:12px;flex-shrink:0;opacity:.7;transition:transform .15s ease}
+.sage-product-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.cp-links .sage-product .sage-product-toggle{padding:29px 0;font-size:15px;color:var(--cp-copy)}
+.cp-links .sage-product .sage-product-toggle:hover{color:var(--cp-ink)}
+body:not(.v1) :is(.r-nav,.billing-nav) .sage-product .sage-product-toggle{font-size:15px;font-weight:400;color:#526171}
+body:not(.v1) :is(.r-nav,.billing-nav) .sage-product .sage-product-toggle:hover{color:#202b38}
+.nav-links .sage-product .sage-product-toggle{padding-block:24px}
+.nav-links .sage-product .sage-product-toggle:hover{color:var(--accent)}
+.v1 .nav.nav-light .nav-links .sage-product-toggle{color:#202b38}
+.sage-product .sage-product-menu{position:absolute;top:calc(100% - 6px);left:-16px;z-index:1000;width:300px;max-width:calc(100vw - 32px);margin:0;padding:8px;border:1px solid #e4e9ef;border-radius:10px;background:#fff;color:#202b38;box-shadow:0 8px 28px #14243a14,0 2px 6px #14243a08;text-align:left;font-size:14px;line-height:1.5}
+.sage-product .sage-product-menu::before{content:'';position:absolute;left:0;right:0;top:-12px;height:12px}
+.sage-product .sage-product-menu[hidden]{display:none}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item{position:static;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0;padding:10px 12px;border:0;border-radius:6px;background:none;color:#202b38;font-size:14px;font-weight:400;line-height:1.5;letter-spacing:0;text-align:left;text-decoration:none;white-space:normal}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item::after{content:none}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item+.sage-product-item{margin-top:2px}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu a.sage-product-item:hover{background:#f4f7fb;color:#202b38}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item[aria-current]{background:#edf3f9;color:#396397}
+:is(.nav-links,.mobile-nav,.cp-links,#r-menu) .sage-product .sage-product-menu .sage-product-item[aria-disabled=true]{color:#526171;cursor:default}
+.sage-product-text{display:block;min-width:0}
+.sage-product-text b{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:inherit}
+.sage-product-text small{display:block;margin-top:2px;font-size:13px;color:#526171}
+.sage-product-text em{padding:0 7px;border:1px solid #e4e9ef;border-radius:999px;background:#f4f7fb;color:#526171;font-size:11px;font-style:normal;font-weight:500;line-height:18px;white-space:nowrap}
+.sage-product-check{width:16px;height:16px;flex-shrink:0}
+.sage-product :is(button,a,[tabindex]):focus-visible{outline:2px solid #396397;outline-offset:2px}
+/* In mobile menus the switcher is an inline accordion under the "产品" row. */
+#mobile-nav .sage-product{display:block}
+#mobile-nav .sage-product .sage-product-toggle{display:flex;justify-content:space-between;width:100%;padding:9px;font-size:17px;text-align:left}
+#mobile-nav .sage-product .sage-product-menu{position:static;width:auto;max-width:none;padding:0 0 6px 12px;border:0;border-radius:0;background:none;color:inherit;box-shadow:none}
+#mobile-nav .sage-product .sage-product-menu::before{content:none}
+#mobile-nav .sage-product .sage-product-menu .sage-product-item{color:inherit}
+#mobile-nav .sage-product .sage-product-menu .sage-product-item[aria-current],#mobile-nav .sage-product .sage-product-menu a.sage-product-item:hover{background:rgba(145,150,158,.15);color:inherit}
+#mobile-nav .sage-product .sage-product-menu .sage-product-item[aria-disabled=true]{color:inherit;opacity:.75}
+#mobile-nav .sage-product-text small{color:inherit;opacity:.75}
+#mobile-nav .sage-product-text em{border-color:currentColor;background:none;color:inherit}
+@media(max-width:900px){
+ :is(.cp-links,#r-menu) .sage-product{display:block}
+ :is(.cp-links,#r-menu) .sage-product .sage-product-toggle,body:not(.v1) :is(.r-nav,.billing-nav) #r-menu .sage-product .sage-product-toggle{display:flex;justify-content:space-between;width:100%;padding:12px 8px;font-size:15px;text-align:left}
+ :is(.cp-links,#r-menu) .sage-product .sage-product-menu{position:static;width:auto;max-width:none;padding:0 0 6px 12px;border:0;border-radius:0;background:none;box-shadow:none}
+ :is(.cp-links,#r-menu) .sage-product .sage-product-menu::before{content:none}
+}

@@ -1,0 +1,17 @@
+# Sage 生产 Logto 身份库备份（2026-12-08 安装）
+# 与 03:30 的应用库备份（/etc/cron.d/sage-prod）错峰；两者覆盖不同的库，互不依赖。
+# 日志：运行摘要进 /var/log/sage-cron.log（沿用既有格式），失败摘要进 /var/log/sage-cron-alerts.log。
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# 03:40 备份。脚本自己会回读校验（archive 能否解析、关键表是否有数据、角色是否齐全），
+# 任何一步失败即非零退出；密钥与口令副本写到另一个目录。
+40 3 * * * root ts=$(date -Is); /root/logto-prod-backup.sh >> /var/log/sage-logto-backup.log 2>&1; rc=$?; echo "$ts RUN logto-prod-backup rc=$rc" >> /var/log/sage-cron.log; [ $rc -eq 0 ] || echo "$ts ALERT logto-prod-backup FAILED rc=$rc see /var/log/sage-logto-backup.log" >> /var/log/sage-cron-alerts.log
+
+# 05:55 监控监控者。生产租户曾经从 11-26 一直没人备份而无人察觉，就是因为没人在读退出码。
+# 检查新鲜度、可解析性、校验和、密钥分离与文件权限，失败自带明细告警。
+55 5 * * * root ts=$(date -Is); /root/logto-prod-backup-verify.sh >> /var/log/sage-logto-backup.log 2>&1; rc=$?; echo "$ts RUN logto-backup-verify rc=$rc" >> /var/log/sage-cron.log; [ $rc -eq 0 ] || echo "$ts ALERT logto-backup-verify rc=$rc see /var/log/sage-cron-alerts.log" >> /var/log/sage-cron-alerts.log
+
+# 06:20 异地加密副本（gpg AES256 之后才出主机）。运目标未定时 /root/logto-prod-offhost.conf
+# 不存在，这一行只写 skipped 摘要、不告警；用户填好 conf 后当晚自动开始上传，无需再改 crontab。
+20 6 * * * root ts=$(date -Is); if [ -s /root/logto-prod-offhost.conf ]; then /root/logto-prod-offhost.sh >> /var/log/sage-logto-backup.log 2>&1; rc=$?; echo "$ts RUN logto-offhost rc=$rc" >> /var/log/sage-cron.log; [ $rc -eq 0 ] || echo "$ts ALERT logto-offhost rc=$rc see /var/log/sage-logto-backup.log" >> /var/log/sage-cron-alerts.log; else echo "$ts RUN logto-offhost skipped (no transport conf)" >> /var/log/sage-cron.log; fi

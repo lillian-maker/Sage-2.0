@@ -1,0 +1,152 @@
+# Sage Store 独立应用 Docker Compose 配置
+# 独立打包、独立容器栈（web 静态层 + app 动态层），域名 store.sagegogo.com
+# web 通过 127.0.0.1:8003 暴露（宿主机 nginx 终止 TLS），app 仅容器内可达。
+# 数据库与出站复用 sage-preview 项目的 backend / egress_internal 网络（共享账目库，
+# 出站经既有 sage-preview-egress-1 中继，网络别名 egress 可解析）。
+name: sage-store
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "12"}
+
+x-app: &app
+  image: sage-store:${SAGE_STORE_IMAGE_TAG:?Set the reviewed store image tag}
+  platform: linux/amd64
+  user: "10001:10001"
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  pids_limit: 128
+  cpus: 2
+  mem_limit: 1g
+  logging: *logging
+  environment: &app-environment
+    SAGE_ENV: production
+    SAGE_ALLOWED_HOSTS: store.sagegogo.com,127.0.0.1
+    SAGE_SITE_URL: https://sagegogo.com/
+    SAGE_STORE_PUBLIC_URL: https://store.sagegogo.com
+    SAGE_STORE_FILE_ROOT: /app/store-files
+    SAGE_DB_NAME: ${SAGE_DB_NAME:-sage_preview}
+    SAGE_DB_USER: ${SAGE_DB_USER:-sage_runtime}
+    SAGE_DB_HOST: db
+    SAGE_DB_PORT: "5432"
+    SAGE_MEDIA_ROOT: /app/media
+    SAGE_AVATAR_LOCAL_FLOCK_VERIFIED: "0"
+    SAGE_TRUSTED_PROXY_IPS: ${SAGE_STORE_WEB_IP:?Set the store web address}
+    SAGE_AUTH_EMAIL_ENABLED: "0"
+    SAGE_AUTH_PHONE_ENABLED: "0"
+    SAGE_AUTH_GOOGLE_ENABLED: "0"
+    SAGE_AUTH_REGISTRATION_ENABLED: "0"
+    SAGE_AUTH_CAPTCHA_ENABLED: "0"
+    SAGE_AUTH_LEGACY_LOGIN_ENABLED: "0"
+    SAGE_AUTH_OIDC_ENABLED: "1"
+    SAGE_OIDC_ISSUER: https://auth.sagegogo.com/oidc
+    SAGE_OIDC_CLIENT_ID: ${SAGE_OIDC_CLIENT_ID:-e3zwutfqpnh90ywhh1ul1}
+    SAGE_OIDC_CLIENT_SECRET: ${SAGE_OIDC_CLIENT_SECRET:?Set the OIDC client secret}
+    SAGE_OIDC_REDIRECT_URI: https://store.sagegogo.com/api/auth/oidc/callback
+    SAGE_OIDC_POST_LOGOUT_REDIRECT_URI: https://store.sagegogo.com/
+    SAGE_OIDC_SCOPE: openid profile email phone
+    SAGE_AUTH_REGISTRATION_TERMS_READY: "1"
+    SAGE_AUTH_REGISTRATION_TERMS_VERSION: "2026-11-01"
+    SAGE_AUTH_REGISTRATION_TERMS_URL: "https://sagegogo.com/pages/terms.html"
+    SAGE_ACCOUNT_DELETION_ENABLED: "0"
+    SAGE_STORE_REVIEW_MCP_URL: ${SAGE_STORE_REVIEW_MCP_URL:-}
+    HTTPS_PROXY: http://egress:3128
+    NO_PROXY: localhost,127.0.0.1,db
+  secrets:
+    - django_key
+    - source: db_runtime_password
+      target: db_password
+    - source: auth_credentials
+      target: auth_credentials.json
+  volumes:
+    - store_files:/app/store-files
+    - avatars:/app/media
+  networks:
+    store_net:
+      ipv4_address: ${SAGE_STORE_APP_IP:-172.32.0.10}
+    backend: {}
+    egress_internal: {}
+
+services:
+  app:
+    <<: *app
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import http.client; c=http.client.HTTPConnection('127.0.0.1',8000,timeout=4); c.request('GET','/health/ready',headers={'Host':'store.sagegogo.com','X-Forwarded-Proto':'https'}); raise SystemExit(0 if c.getresponse().status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    stop_grace_period: 35s
+
+  web:
+    image: sage-store-web:${SAGE_STORE_IMAGE_TAG:?Set the reviewed store image tag}
+    platform: linux/amd64
+    user: "101:101"
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:size=32m,uid=101,gid=101,mode=0700"]
+    pids_limit: 128
+    cpus: 0.5
+    mem_limit: 128m
+    logging: *logging
+    ports:
+      - "127.0.0.1:8003:8080"
+    networks:
+      store_net:
+        ipv4_address: ${SAGE_STORE_WEB_IP:?Set the store web address}
+    depends_on:
+      app: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, /usr/local/bin/sage-nginx-entrypoint, -t]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # DDL uses the migrate role; run with: docker compose --profile tools run --rm migrate
+  migrate:
+    <<: *app
+    profiles: [tools]
+    environment:
+      <<: *app-environment
+      SAGE_DB_USER: sage_migrate
+      # 迁移进程不参与认证；关闭 OIDC 门禁以免要求供应商凭据挂载。
+      SAGE_AUTH_OIDC_ENABLED: "0"
+    secrets:
+      - django_key
+      - source: db_migrate_password
+        target: db_password
+    command: [python, manage.py, migrate, --noinput]
+
+volumes:
+  store_files:
+  avatars:
+    external: true
+    name: sage-preview_avatars
+
+networks:
+  store_net:
+    ipam:
+      config:
+        - subnet: ${SAGE_STORE_SUBNET:-172.32.0.0/24}
+  backend:
+    external: true
+    name: sage-preview_backend
+  egress_internal:
+    external: true
+    name: sage-preview_egress_internal
+
+secrets:
+  django_key:
+    file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/django_key"
+  db_runtime_password:
+    file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/db_runtime_password"
+  db_migrate_password:
+    file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/db_migrate_password"
+  auth_credentials:
+    file: "${SAGE_DOCKER_SECRETS_DIR:?Set the private secret directory}/auth_credentials.json"

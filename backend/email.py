@@ -61,6 +61,15 @@ def send_notice(identifier, template_id, parameters):
 
 
 @sensitive_variables()
+def send_store_launch_notice(identifier, template_id, parameters):
+    from .views import email_ready
+    if settings.AUTH_EMAIL_TRANSPORT != 'ses' or not email_ready(template_id):
+        raise OSError('EMAIL_CHANNEL_UNAVAILABLE')
+    return _send_template(identifier, parameters, template_id,
+        'Sage Store：你登记的工作流已上架 / A workflow you requested is now available')
+
+
+@sensitive_variables()
 def _send_template(identifier, parameters, template_id, subject):
     http = HttpProfile()
     http.endpoint = 'ses.tencentcloudapi.com'
